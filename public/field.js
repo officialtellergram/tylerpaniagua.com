@@ -115,7 +115,8 @@
   var SAT = ['ta', 't42', 'network', 'tp', 'vinyl'];
   function spinStar(time) {
     if (!tpStar) return;
-    var an = time * 0.00105, c = Math.cos(an), s = Math.sin(an), arr = SHAPES.tp, b = tpStar.base;
+    // clockwise, one turn per 6 s on the page clock: the same as the solid asterisk's CSS spin
+    var an = -(time % 6000) / 6000 * TAU, c = Math.cos(an), s = Math.sin(an), arr = SHAPES.tp, b = tpStar.base;
     for (var j = 0; j < tpStar.idx.length; j++) {
       var p = tpStar.idx[j] * 3, x = b[j * 2], y = b[j * 2 + 1];
       arr[p] = tpStar.cx + x * c - y * s; arr[p + 1] = tpStar.cy + x * s + y * c;
@@ -205,6 +206,12 @@
     }
   }
   (document.fonts ? document.fonts.load('900 100px Archivo') : Promise.resolve()).then(drawTP, drawTP);
+  // restart the solid asterisk's spin on the page clock so it lines up with the dot asterisk
+  (function () {
+    var sv = document.querySelector('.tp-ast svg'); if (!sv || reduce) return;
+    sv.style.animation = 'none'; void sv.getBoundingClientRect();
+    sv.style.animation = 'spin 6s linear ' + (-(performance.now() % 6000)).toFixed(0) + 'ms infinite';
+  })();
 
   /* ---------- layout per shape ---------- */
   // Free shapes sit at a fraction of the viewport; venture marks lock onto their own card.
@@ -301,7 +308,7 @@
 
   var cur = null, INK = '#0b0b0b', PAPER = '#ecebe6', dark = [], solid = [];
   var PX = new Float32Array(N), PY = new Float32Array(N), PS = new Float32Array(N);
-  var CUR = null, hoverMix = 0, canHover = matchMedia('(hover: hover) and (pointer: fine)').matches, err = 0;
+  var CUR = null, settle = 0, vel = 0, lastY = null, hoverMix = 0, canHover = matchMedia('(hover: hover) and (pointer: fine)').matches, err = 0;
   function lerp(a, b, t) { return a + (b - a) * t; }
   function wrap(a) { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; }
   function draw(time) {
@@ -327,16 +334,24 @@
     var e = reduce || (ta.card != null && tb.card != null) ? 1 : (ta.card != null || tb.card != null) ? 0.35 : 0.2;
     if (hoverMix > 0 && !reduce) e = 0.14;
     cur = { x: lerp(cur.x, goal.x, e), y: lerp(cur.y, goal.y, e), r: lerp(cur.r, goal.r, e), a: lerp(cur.a, goal.a, e), flat: lerp(cur.flat, goal.flat, 0.08), spin: lerp(cur.spin, goal.spin, 0.08) };
-    var solidAll = 0;
+    var solidAll = 0, settleWant = 0;
+    // the canvas redraws once a frame while the page scrolls natively, so mid-fling the dots trail
+    // the card slightly: hand over to the solid mark only when the scroll has slowed (no visible hop)
+    vel += (Math.abs(y - (lastY == null ? y : lastY)) - vel) * 0.18; lastY = y;
+    var still = reduce ? 1 : 1 - smooth((vel - 1.5) / 9);
     for (var si = 0; si < cardEls.length; si++) {
       var nm2 = VENTURE[si], w = hname ? (si === hov ? 1 : 0) : (sc.a === nm2 ? 1 - t : 0) + (sc.b === nm2 && sc.b !== sc.a ? t : 0);
       w *= 1 - smooth(err / 0.06); // only once the dots have actually arrived
-      var want = SOLID[nm2] ? smooth((w - 0.88) / 0.12) : 0;
-      solid[si] = reduce ? want : (solid[si] || 0) + (want - (solid[si] || 0)) * 0.25;
+      // dots settle flat first, then the solid mark fades up over them
+      if (SOLID[nm2]) settleWant = Math.max(settleWant, smooth((w - 0.5) / 0.4));
+      var want = SOLID[nm2] ? smooth((w - 0.8) / 0.2) * smooth((settle - 0.75) / 0.25) * still : 0;
+      solid[si] = reduce ? want : (solid[si] || 0) + (want - (solid[si] || 0)) * 0.1;
       if (solid[si] > solidAll) solidAll = solid[si];
       var stg = cardEls[si].querySelector('.card-stage');
       if (stg && Math.abs((stg._s || 0) - solid[si]) > 0.004) { stg._s = solid[si]; stg.style.setProperty('--solid', solid[si].toFixed(3)); }
     }
+    settle = reduce ? settleWant : settle + (settleWant - settle) * 0.12;
+    var calm = 1 - settle;
     tiltX += (ttX - tiltX) * 0.05; tiltY += (ttY - tiltY) * 0.05;
 
     ctx.clearRect(0, 0, W, H);
@@ -367,8 +382,8 @@
 
     // shape
     // free shapes spin; flat marks face the viewer and only sway
-    var yaw = lerp(wrap(time * 0.00018), Math.sin(time * 0.0007) * 0.22, cur.flat) + tiltX * lerp(0.9, 0.5, cur.flat);
-    var pitch = lerp(0.32, 0.04, cur.flat) + tiltY * 0.5;
+    var yaw = lerp(wrap(time * 0.00018), Math.sin(time * 0.0007) * 0.22 * calm, cur.flat) + tiltX * lerp(0.9, 0.5, cur.flat) * calm;
+    var pitch = lerp(0.32, 0.04 * calm, cur.flat) + tiltY * 0.5 * calm;
     var cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     var S = cur.r, ox = cur.x, oy = cur.y, f = 5;
     // morph midpoint scatter: particles bloom outward mid-flight
@@ -394,21 +409,21 @@
         x = CUR[i3]; yy = CUR[i3 + 1]; z = CUR[i3 + 2];
       } else { CUR[i3] = x; CUR[i3 + 1] = yy; CUR[i3 + 2] = z; }
       // breathe
-      if (!reduce) { yy += Math.sin(time * 0.0012 + i * 0.37) * 0.008; }
+      if (!reduce) { yy += Math.sin(time * 0.0012 + i * 0.37) * 0.008 * calm; }
       if (cur.spin > 0.01) { var xr = x * zc - yy * zs; yy = x * zs + yy * zc; x = xr; }
       var x1 = x * cyw + z * syw, z1 = -x * syw + z * cyw;
       var y1 = yy * cp - z1 * sp, z2 = yy * sp + z1 * cp;
       var k = f / (f + z2);
       var px = ox + x1 * S * k, py = oy - y1 * S * k;
       var mdx = px - mx, mdy = py - my, md = mdx * mdx + mdy * mdy;
-      if (md < m2s) { var m = Math.sqrt(md) || 1, push = (1 - m / m2) * 24; px += mdx / m * push; py += mdy / m * push; }
+      if (md < m2s) { var m = Math.sqrt(md) || 1, push = (1 - m / m2) * 24 * calm; px += mdx / m * push; py += mdy / m * push; }
       var s = (0.9 + (1 - z2) * 0.9) * k * lerp(1, 1.25, cur.flat) * DOT;
       var inPanel = 0;
       for (var pi = 0; pi < panels.length; pi++) { var pr = panels[pi]; if (px >= pr.left && px <= pr.right && py >= pr.top && py <= pr.bottom) { inPanel = 1; break; } }
-      PX[i] = px; PY[i] = py; PS[i] = inPanel ? -s : s; // sign marks paper-coloured dots
+      PX[i] = px - s / 2; PY[i] = py - s / 2; PS[i] = inPanel ? -s : s; // sign marks paper-coloured dots
     }
     err = en ? es / en : 0;
-    ctx.globalAlpha = cur.a * (1 - solidAll); // no dot fringe around a solid mark
+    ctx.globalAlpha = cur.a * (1 - solidAll * solidAll); // dots hold while the solid fades up, then go (no fringe)
     ctx.fillStyle = INK;
     for (var q1 = 0; q1 < N; q1++) if (PS[q1] > 0) ctx.fillRect(PX[q1], PY[q1], PS[q1], PS[q1]);
     if (panels.length) {
