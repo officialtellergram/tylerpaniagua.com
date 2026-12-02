@@ -1,6 +1,7 @@
 /* tylerpaniagua.com — one particle field for the whole page.
    Particles morph between shapes as you scroll; each section/venture has its own form.
-   Canvas 2D, difference-blended so the same dots read dark on paper and light on ink. */
+   Canvas 2D, painted BEHIND the page content. A venture card's dark state is painted here too
+   (the card itself goes transparent), so its mark stays visible inside it, drawn in paper. */
 (function () {
   'use strict';
   var canvas = document.querySelector('.pfield');
@@ -8,8 +9,9 @@
   var ctx = canvas.getContext('2d');
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var small = matchMedia('(max-width: 820px)').matches;
-  var N = small ? 1300 : 2600;          // shape particles
-  var ND = small ? 260 : 520;           // dust particles
+  var N = small ? 2000 : 2600;          // shape particles
+  var ND = small ? 360 : 520;           // dust particles
+  var DOT = small ? 0.58 : 1;           // dot size multiplier (phones read big dots as squares)
   var TAU = Math.PI * 2;
   var rnd = Math.random;
 
@@ -29,16 +31,17 @@
   function ball(c, r) { var u = rnd() * TAU, v = Math.acos(2 * rnd() - 1), rr = r * Math.cbrt(rnd()); return [c[0] + rr * Math.sin(v) * Math.cos(u), c[1] + rr * Math.cos(v), c[2] + rr * Math.sin(v) * Math.sin(u)]; }
 
   var SHAPES = {
-    // globe: fibonacci sphere + three meridian rings
-    globe: make(function (i, f) {
-      if (f < 0.7) {
-        var k = i / (N * 0.7), y = 1 - 2 * k, r = Math.sqrt(1 - y * y), th = i * 2.39996;
-        return [r * Math.cos(th), y, r * Math.sin(th)];
-      }
-      var a = rnd() * TAU, ring = (i % 3), rr = 1.18;
-      if (ring === 0) return [rr * Math.cos(a), jit(0.02), rr * Math.sin(a)];
-      if (ring === 1) return [rr * Math.cos(a) * 0.98, rr * Math.sin(a) * 0.98, jit(0.02)];
-      return [jit(0.02), rr * Math.cos(a), rr * Math.sin(a)];
+    // globe: fibonacci sphere
+    globe: make(function (i) {
+      var y = 1 - 2 * (i + 0.5) / N, r = Math.sqrt(1 - y * y), th = i * 2.39996;
+      return [r * Math.cos(th), y, r * Math.sin(th)];
+    }),
+    // Table for Two (hackathon mark): the notched table, two arcs with a 24deg gap each side
+    t42: make(function (i) {
+      var gap = 12 * Math.PI / 180, top = i % 2 === 0;
+      var a = gap + rnd() * (Math.PI - 2 * gap) + (top ? 0 : Math.PI);
+      var r = (22.5 + rnd() * 7) / 29.5; // stroke band, outer edge = 1
+      return [Math.cos(a) * r, Math.sin(a) * r, jit(0.05)];
     }),
     // golf: pin + pennant + green (ellipse disc) + cup
     golf: make(function (i, f) {
@@ -97,7 +100,7 @@
 
   /* ---------- logo shapes: sampled from real marks, filled in once loaded ---------- */
   // Until a mark loads its slot holds the globe, so a morph never targets an empty set.
-  ['ta', 't42', 'tp', 'orbit', 'reel'].forEach(function (k) { SHAPES[k] = new Float32Array(SHAPES.globe); });
+  ['ta', 'tp', 'orbit', 'reel'].forEach(function (k) { SHAPES[k] = new Float32Array(SHAPES.globe); });
   SHAPES.tphero = SHAPES.tp; // same particles, hero-sized layout
   var tpStar = null;
 
@@ -163,18 +166,17 @@
     img.src = src;
   }
   loadMark('ta', '/marks/ta.png', function (r, g, b, a) { return a > 140; });
-  // T42: the plate (gold) only, so the table reads as the negative space
-  loadMark('t42', '/marks/t42.png', function (r, g, b, a) { return a > 140 && r + g + b < 600; });
   // TP*: set in the site's own display face once the font is ready
   function drawTP() {
-    var c = document.createElement('canvas'), w = 360, h = 220; c.width = w; c.height = h;
-    var g = c.getContext('2d');
-    g.fillStyle = '#000';
-    try { g.fontStretch = 'ultra-condensed'; } catch (e) {}
-    g.font = '900 210px Archivo, "Arial Narrow", sans-serif';
-    g.textBaseline = 'alphabetic';
+    var FONT = '900 210px Archivo, "Arial Narrow", sans-serif', R = 38, ay = 52, h = 220;
+    var c = document.createElement('canvas'), g = c.getContext('2d');
+    var setFont = function () { g.font = FONT; try { g.fontStretch = 'ultra-condensed'; } catch (e) {} };
+    setFont();
+    var tw = g.measureText('TP').width, ax = 8 + tw + 44, w = Math.ceil(ax + R + 16);
+    c.width = w; c.height = h; // resizing a canvas resets its state, so set the font again
+    setFont();
+    g.fillStyle = '#000'; g.textBaseline = 'alphabetic';
     g.fillText('TP', 8, 196);
-    var tw = g.measureText('TP').width, ax = 8 + tw + 44, ay = 52, R = 38;
     g.strokeStyle = '#000'; g.lineWidth = 17; g.lineCap = 'butt';
     for (var s = 0; s < 6; s++) { var an = s * Math.PI / 3 + Math.PI / 2; g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax + Math.cos(an) * R, ay - Math.sin(an) * R); g.stroke(); }
     var nm = sample('tp', c, w, h, function (r, gg, b, a) { return a > 140; });
@@ -208,15 +210,16 @@
   function target(name) {
     var l = LAYOUT[name], card = l.card != null && cardEls[l.card];
     if (card) {
-      var cr = card.getBoundingClientRect();
+      var cr = card.getBoundingClientRect(), nr = card.querySelector('.card-num').getBoundingClientRect();
+      var pad = parseFloat(getComputedStyle(card).paddingRight) || 20;
+      var left = nr.left + nr.width * 0.92, right = cr.right - pad, half = (right - left) / 2;
       if (!small) {
+        // the open space right of the numeral, between the label row and the title
         var top = card.querySelector('.card-top').getBoundingClientRect().bottom;
         var bot = card.querySelector('.card-h').getBoundingClientRect().top;
-        // right of the big numeral, between the label row and the title
-        return { x: cr.left + cr.width * 0.7, y: (top + bot) / 2, r: Math.max(40, Math.min((bot - top) * 0.4, cr.width * 0.24)), a: l.a, flat: l.flat || 0, spin: l.spin || 0 };
+        return { x: left + half, y: (top + bot) / 2, r: Math.max(40, Math.min((bot - top) * 0.42, half * 0.9)), a: l.a, flat: l.flat || 0, spin: l.spin || 0 };
       }
-      var nr = card.querySelector('.card-num').getBoundingClientRect();
-      return { x: cr.right - cr.width * 0.27, y: nr.top + nr.height / 2, r: nr.height * 0.62, a: l.a, flat: l.flat || 0, spin: l.spin || 0 };
+      return { x: left + half, y: nr.top + nr.height / 2, r: Math.max(30, Math.min(nr.height * 0.6, half * 0.9)), a: l.a, flat: l.flat || 0, spin: l.spin || 0 };
     }
     var m = Math.min(W, H * 1.4);
     if (small) return { x: 0.5 * W, y: (HEROES.indexOf(name) >= 0 ? 0.34 : 0.3) * H, r: m * l.s * 1.5, a: l.a * 0.8, flat: l.flat || 0, spin: l.spin || 0 };
@@ -226,7 +229,6 @@
   /* ---------- scroll keyframes: [scrollY, shapeName] ---------- */
   var HEROES = ['globe', 'asterisk', 'tphero', 'orbit', 'reel'];
   var HERO = (location.search.match(/[?&]hero=(\w+)/) || [])[1];
-  var heroLab = !!HERO;
   if (HEROES.indexOf(HERO) < 0) HERO = 'globe';
   var keys = [[0, HERO]];
   function q(s) { return document.querySelector(s); }
@@ -269,7 +271,8 @@
   addEventListener('pointermove', function (e) { mx = e.clientX; my = e.clientY; ttX = (e.clientX / W - 0.5); ttY = (e.clientY / H - 0.5); }, { passive: true });
   document.addEventListener('mouseleave', function () { mx = my = -9999; ttX = ttY = 0; });
 
-  var cur = null;
+  var cur = null, INK = '#0b0b0b', PAPER = '#ecebe6', dark = [];
+  var PX = new Float32Array(N), PY = new Float32Array(N), PS = new Float32Array(N);
   function lerp(a, b, t) { return a + (b - a) * t; }
   function wrap(a) { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; }
   function draw(time) {
@@ -287,7 +290,7 @@
     tiltX += (ttX - tiltX) * 0.05; tiltY += (ttY - tiltY) * 0.05;
 
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#ecebe6';
+    ctx.fillStyle = INK;
 
     // dust: slow drift + scroll parallax
     ctx.globalAlpha = 0.28;
@@ -295,8 +298,21 @@
       var dz = dust[j * 4 + 2];
       var dx = ((dust[j * 4] + time * 0.000004 * dz) % 1) * W;
       var dy = (((dust[j * 4 + 1] - y * 0.00012 * dz) % 1) + 1) % 1 * H;
-      var ds = 0.6 + dz * 1.3;
+      var ds = (0.6 + dz * 1.3) * DOT;
       ctx.fillRect(dx, dy, ds, ds);
+    }
+
+    // dark card panels (hover on desktop, scrolled-to on phones); the card itself is transparent
+    var panels = [];
+    for (var c = 0; c < cardEls.length; c++) {
+      var el = cardEls[c], want = (el.classList.contains('is-active') || el.matches(':hover')) ? 1 : 0;
+      dark[c] = (dark[c] || 0) + (want - (dark[c] || 0)) * 0.18;
+      if (dark[c] < 0.01) continue;
+      var rc = el.getBoundingClientRect();
+      if (rc.bottom < 0 || rc.top > H || rc.right < 0 || rc.left > W) continue;
+      ctx.globalAlpha = dark[c];
+      ctx.fillRect(rc.left, rc.top, rc.width, rc.height);
+      if (dark[c] > 0.5) panels.push(rc);
     }
 
     // shape
@@ -309,7 +325,6 @@
     var bloom = Math.sin(t * Math.PI) * 0.35;
     var za = time * 0.00105 * cur.spin, zc = Math.cos(za), zs = Math.sin(za);
     var m2 = Math.max(60, S * 0.6), m2s = m2 * m2;
-    ctx.globalAlpha = cur.a;
     for (var i = 0; i < N; i++) {
       var i3 = i * 3;
       var x = A[i3] + (B[i3] - A[i3]) * t, yy = A[i3 + 1] + (B[i3 + 1] - A[i3 + 1]) * t, z = A[i3 + 2] + (B[i3 + 2] - A[i3 + 2]) * t;
@@ -323,8 +338,17 @@
       var px = ox + x1 * S * k, py = oy - y1 * S * k;
       var mdx = px - mx, mdy = py - my, md = mdx * mdx + mdy * mdy;
       if (md < m2s) { var m = Math.sqrt(md) || 1, push = (1 - m / m2) * 24; px += mdx / m * push; py += mdy / m * push; }
-      var s = (0.9 + (1 - z2) * 0.9) * k * lerp(1, 1.25, cur.flat);
-      ctx.fillRect(px, py, s, s);
+      var s = (0.9 + (1 - z2) * 0.9) * k * lerp(1, 1.25, cur.flat) * DOT;
+      var inPanel = 0;
+      for (var pi = 0; pi < panels.length; pi++) { var pr = panels[pi]; if (px >= pr.left && px <= pr.right && py >= pr.top && py <= pr.bottom) { inPanel = 1; break; } }
+      PX[i] = px; PY[i] = py; PS[i] = inPanel ? -s : s; // sign marks paper-coloured dots
+    }
+    ctx.globalAlpha = cur.a;
+    ctx.fillStyle = INK;
+    for (var q1 = 0; q1 < N; q1++) if (PS[q1] > 0) ctx.fillRect(PX[q1], PY[q1], PS[q1], PS[q1]);
+    if (panels.length) {
+      ctx.fillStyle = PAPER;
+      for (var q2 = 0; q2 < N; q2++) if (PS[q2] < 0) ctx.fillRect(PX[q2], PY[q2], -PS[q2], -PS[q2]);
     }
     ctx.globalAlpha = 1;
   }
@@ -333,19 +357,8 @@
   addEventListener('resize', function () { size(); small = matchMedia('(max-width: 820px)').matches; buildKeys(); });
   addEventListener('load', buildKeys);
   window.TPField = { refresh: buildKeys };
-  if (heroLab) {
-    var names = { globe: 'Globe', asterisk: 'Asterisk', tphero: 'TP*', orbit: 'Orbit', reel: 'Reel' };
-    var bar = document.createElement('div'); bar.className = 'hero-lab mono';
-    bar.innerHTML = '<span>Hero shape</span>' + HEROES.map(function (h, i) { return '<button data-h="' + h + '">' + (i + 1) + ' ' + names[h] + '</button>'; }).join('');
-    document.body.appendChild(bar);
-    var markOn = function () { Array.prototype.forEach.call(bar.querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-h') === HERO); }); };
-    bar.addEventListener('click', function (e) {
-      var b = e.target.closest('button'); if (!b) return;
-      HERO = b.getAttribute('data-h'); buildKeys(); markOn();
-      history.replaceState(null, '', '?hero=' + HERO);
-    });
-    markOn();
-  }
+  // the canvas now paints card dark states, so cards drop their own background (not in reduced motion: no live redraw)
+  if (!reduce) document.documentElement.classList.add('has-field');
   if (reduce) { draw(0); addEventListener('scroll', function () { draw(0); }, { passive: true }); }
   else (function frame(time) { draw(time); requestAnimationFrame(frame); })(0);
 })();

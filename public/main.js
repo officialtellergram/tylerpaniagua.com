@@ -259,6 +259,9 @@
     });
     mm.add('(max-width: 820px)', function () {
       $$('.card').forEach(function (c) {
+        ST.create({ trigger: c, start: 'top 55%', end: 'bottom 45%', toggleClass: { targets: c, className: 'is-active' } });
+      });
+      $$('.card').forEach(function (c) {
         gsap.from(c, { y: 40, autoAlpha: 0, duration: 0.8, ease: 'power3.out', scrollTrigger: { trigger: c, start: 'top 90%', once: true } });
       });
     });
