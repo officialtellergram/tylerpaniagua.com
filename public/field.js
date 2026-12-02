@@ -304,6 +304,11 @@
     if (canHover && !small) for (var hc = 0; hc < cardEls.length; hc++) if (cardEls[hc].matches(':hover')) { hov = hc; break; }
     var hname = hov >= 0 ? VENTURE[hov] : null;
     hoverMix = hov >= 0 ? 1 : Math.max(0, hoverMix - 0.02);
+    // desktop: the card whose mark the scroll is showing goes dark too; a hovered card takes over
+    if (!small) {
+      var act = hov >= 0 ? hov : VENTURE.indexOf(t < 0.5 ? sc.a : sc.b);
+      for (var ac = 0; ac < cardEls.length; ac++) if (cardEls[ac].classList.contains('is-active') !== (ac === act)) cardEls[ac].classList.toggle('is-active', ac === act);
+    }
     var on = function (n) { return sc.a === n || sc.b === n || hname === n; };
     if (on('tp') || on('tphero') || on('orbit') || on('reel')) spinStar(time);
     if (on('orbit')) buildOrbit(time);
