@@ -168,7 +168,9 @@
 
   function start(gsap, ST) {
     var lenis = null;
-    if (!reduce && window.Lenis) {
+    // phones scroll natively so CSS scroll-snap can settle each card into frame (Lenis would fight it)
+    var phone = matchMedia('(max-width: 820px)').matches;
+    if (!reduce && window.Lenis && !phone) {
       lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 1 });
       lenis.on('scroll', ST.update);
       gsap.ticker.add(function (t) { lenis.raf(t * 1000); });
@@ -183,8 +185,8 @@
         if (target === null) return;
         e.preventDefault();
         if (lenis) lenis.scrollTo(target, { duration: 1.4, easing: function (x) { return 1 - Math.pow(1 - x, 4); } });
-        else if (target === 0) scrollTo(0, 0);
-        else target.scrollIntoView();
+        else if (target === 0) scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+        else target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
         if (id === '#contact') setTimeout(function () { $('input[name="name"]').focus({ preventScroll: true }); }, 1500);
       });
     });

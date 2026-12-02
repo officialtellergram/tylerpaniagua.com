@@ -272,10 +272,11 @@
     if (!small && work && track) {
       var dist = Math.max(1, track.scrollWidth - innerWidth), wt = topOf(work);
       cards.forEach(function (c, i) { k.push([wt + dist * i / Math.max(1, cards.length - 1), venture[i]]); });
-    } else cards.forEach(function (c, i) {
-      var st = c.querySelector('.card-stage') || c;
-      k.push([topOf(st) + st.offsetHeight / 2 - H / 2, venture[i]]);
-    });
+    } else {
+      // phones page card by card (scroll-snap): each mark is fully formed where its card settles
+      var barH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-h')) || 52;
+      cards.forEach(function (c, i) { k.push([topOf(c) - barH, venture[i]]); });
+    }
     // the hero globe dissolves into floating dust first; the dust then gathers into the first mark
     if (k.length > 1 && k[1][0] > H * 0.4) k.push([k[1][0] * 0.5, 'dust']);
     k.push([topOf(q('#services')) - H * 0.55, 'dust']);

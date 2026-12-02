@@ -293,11 +293,17 @@ html.has-field .card:hover, html.has-field .card.is-active { background: transpa
   .hide-sm { display: none; }
   .hero { min-height: 0; grid-template-rows: auto clamp(270px, 78vw, 380px) auto; }
   .hero-foot { grid-template-columns: 1fr; gap: 12px; }
-  .work-pin { height: auto; display: block; }
+  .work-pin { height: auto; display: block; overflow: visible; } /* not a scroll container, or the cards can't be page snap points */
   .work-count, .work-progress { display: none; }
   .work-track { flex-direction: column; width: 100%; }
   .card { width: 100%; height: auto; min-height: 0; border-right: 0; border-bottom: 1px solid var(--rule); }
-  .card-stage { flex: none; height: clamp(150px, 48vw, 260px); min-height: 0; }
+  /* phones: TikTok-style paging. Each venture card fills the screen under the bar and a flick moves one card;
+     taller sections (lab, contact) still scroll freely inside their snap area. */
+  html { scroll-snap-type: y mandatory; scroll-padding-top: var(--bar-h); }
+  .hero, .card, .services, .lab, .contact { scroll-snap-align: start; }
+  .foot { scroll-snap-align: end; }
+  .card { scroll-snap-stop: always; min-height: calc(100svh - var(--bar-h)); }
+  .card-stage { flex: 1 1 auto; height: auto; min-height: clamp(150px, 48vw, 260px); }
   /* phones: the dark state belongs to the card itself (scrolls natively with its text), painted in a layer
      under the particle canvas so the dots still show on top. Needs no stacking context on the way up. */
   .work-track { will-change: auto; }
