@@ -123,11 +123,12 @@ html:not(.no-loader) .bar-ast { opacity: 0; }
 .hero-line { display: block; width: fit-content; overflow: hidden; padding-bottom: .02em; white-space: nowrap; }
 .hero-line:nth-child(2) { margin-left: auto; }
 .hero-foot {
-  display: grid; grid-template-columns: 1fr 1.3fr auto; gap: 24px; align-items: end;
+  display: grid; grid-template-columns: 1fr 1.3fr; gap: 24px; align-items: end;
   border-top: 1px solid var(--rule); padding-top: 12px; margin-top: 14px;
 }
 .hero-roles b { color: var(--accent); font-weight: 400; }
 .hero-lede { margin: 0; font-size: clamp(18px, 1.6vw, 24px); line-height: 1.2; max-width: 34ch; font-variation-settings: "wdth" 90; }
+.hero-say { display: grid; gap: 14px; justify-items: start; }
 .hero-scroll em { font-style: normal; display: inline-block; animation: nudge 1.4s var(--ease) infinite; }
 @keyframes nudge { 50% { transform: translateY(4px); } }
 
@@ -292,7 +293,6 @@ html.has-field .card:hover, html.has-field .card.is-active { background: transpa
   .hide-sm { display: none; }
   .hero { min-height: 0; grid-template-rows: auto clamp(270px, 78vw, 380px) auto; }
   .hero-foot { grid-template-columns: 1fr; gap: 12px; }
-  .hero-scroll { display: none; }
   .work-pin { height: auto; display: block; }
   .work-count, .work-progress { display: none; }
   .work-track { flex-direction: column; width: 100%; }
