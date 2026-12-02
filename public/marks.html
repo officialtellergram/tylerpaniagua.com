@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TP* — mark variations</title>
+  <meta name="robots" content="noindex">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root { --paper: #ecebe6; --ink: #0b0b0b; --accent: #ff3d00; --mono: "JetBrains Mono", monospace; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font-family: Archivo, sans-serif; }
+    header { padding: 28px; border-bottom: 1px solid var(--ink); display: flex; justify-content: space-between; align-items: end; gap: 20px; flex-wrap: wrap; }
+    header h1 { margin: 0; font: 900 64px/.85 Archivo; font-variation-settings: "wdth" 62; text-transform: uppercase; }
+    .mono { font: 12px var(--mono); text-transform: uppercase; letter-spacing: .02em; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); }
+    .v { min-width: 0; overflow: hidden; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); display: grid; grid-template-rows: auto 1fr auto auto; }
+    .v-h { display: flex; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--ink); }
+    .v-h b { font: 900 22px Archivo; font-variation-settings: "wdth" 62; }
+    .stage { display: grid; grid-template-columns: 1fr 1fr; min-height: 220px; }
+    .stage > div { display: grid; place-items: center; padding: 20px; min-width: 0; overflow: hidden; }
+    .stage .dark { background: var(--ink); color: var(--paper); }
+    .bar { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 16px; background: var(--ink); color: var(--paper); border-top: 1px solid var(--ink); }
+    .bar nav { display: flex; gap: 16px; opacity: .8; }
+    .fav { display: flex; align-items: center; gap: 18px; padding: 12px 16px; border-top: 1px solid var(--ink); }
+    .tab { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #ccc; border-radius: 8px 8px 0 0; padding: 6px 12px; font: 12px system-ui; }
+    .tile { display: grid; place-items: center; overflow: hidden; background: var(--ink); color: var(--paper); }
+    p.note { margin: 0; padding: 0 16px 14px; font-size: 14px; line-height: 1.3; font-variation-settings: "wdth" 90; }
+
+    /* the mark */
+    .m { display: inline-flex; align-items: flex-start; font-weight: 900; line-height: .8; letter-spacing: -.02em; font-variation-settings: "wdth" 62; }
+    .m svg { flex: none; }
+    .spin svg { animation: spin 6s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .stack { flex-direction: column; align-items: flex-start; position: relative; line-height: .74; }
+    .stack > span { display: block; height: .74em; }
+    .stack .ast { position: absolute; right: -.48em; top: -.05em; }
+    .stamp { background: currentColor; padding: .12em .14em .06em; position: relative; }
+    .stamp .t { color: var(--paper); mix-blend-mode: normal; }
+    .dark .stamp .t, .bar .stamp .t, .tile .stamp .t { color: var(--ink); }
+    .stamp .ast { position: absolute; right: -.22em; top: -.22em; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>TP* variations</h1>
+    <p class="mono">Pick a letter. Each is shown on paper, on ink, in the header bar and at favicon sizes.</p>
+  </header>
+  <main class="grid" id="grid"></main>
+
+  <script>
+    // asterisk(spokes, stroke as fraction of radius, cap, rotation deg)
+    function ast(n, w, cap, rot, color) {
+      var R = 50, sw = R * w, lines = '';
+      for (var i = 0; i < n; i++) {
+        var a = (i / n) * Math.PI * 2 + (rot || 0) * Math.PI / 180 - Math.PI / 2;
+        lines += '<line x1="50" y1="50" x2="' + (50 + Math.cos(a) * (R - (cap === 'round' ? sw / 2 : 0))).toFixed(2) + '" y2="' + (50 + Math.sin(a) * (R - (cap === 'round' ? sw / 2 : 0))).toFixed(2) + '"/>';
+      }
+      return '<svg class="ast" viewBox="0 0 100 100" style="width:var(--as);height:var(--as);margin-left:var(--ag,0);margin-top:var(--at,0)"><g stroke="' + (color || 'currentColor') + '" stroke-width="' + sw + '" stroke-linecap="' + cap + '">' + lines + '</g></svg>';
+    }
+    var A = 'var(--accent-c)';
+    var V = [
+      { k: 'A', name: 'Footnote', note: 'TP with a small, thin six-spoke asterisk as a superscript. The quietest one; it reads like a footnote mark.',
+        html: function () { return '<span class="m">TP' + ast(6, .2, 'butt', 0) + '</span>'; }, as: '.34em', ag: '.04em' },
+      { k: 'B', name: 'Signal', note: 'A heavy six-spoke asterisk in the site orange. It carries colour into the favicon, so the tab stands out.',
+        html: function () { return '<span class="m">TP' + ast(6, .34, 'butt', 0, '#ff3d00') + '</span>'; }, as: '.42em', ag: '.04em' },
+      { k: 'C', name: 'Eight', note: 'Eight spokes, the same weight as the letters. Denser and more like a typeset star.',
+        html: function () { return '<span class="m">TP' + ast(8, .26, 'butt', 22.5) + '</span>'; }, as: '.42em', ag: '.05em' },
+      { k: 'D', name: 'Baseline', note: 'The asterisk at full cap height, inline, as heavy as the letters, so it reads as a third letter: TP*.',
+        html: function () { return '<span class="m">TP' + ast(6, .3, 'butt', 0) + '</span>'; }, as: '.8em', ag: '.06em' },
+      { k: 'E', name: 'Spinner', note: 'Signal, but the asterisk turns slowly. Only in the header; the favicon stays still.',
+        html: function () { return '<span class="m spin">TP' + ast(6, .34, 'butt', 0, '#ff3d00') + '</span>'; }, as: '.42em', ag: '.04em' },
+      { k: 'F', name: 'Stamp', note: 'TP knocked out of a solid block with the asterisk breaking out of the corner. The most brutalist; works as a square app icon.',
+        html: function () { return '<span class="m stamp"><span class="t">TP</span>' + ast(6, .34, 'butt', 0, '#ff3d00') + '</span>'; }, as: '.5em' },
+      { k: 'G', name: 'Stack', note: 'T over P with the asterisk hung off the corner. Square, so it holds up best at 16px.',
+        html: function () { return '<span class="m stack"><span>T</span><span>P</span>' + ast(6, .3, 'butt', 0) + '</span>'; }, as: '.5em' },
+      { k: 'H', name: 'Wide', note: 'Extended letters (the hero width) with a rounded five-spoke asterisk, which leans softer and closer to a star.',
+        html: function () { return '<span class="m" style="font-variation-settings:\'wdth\' 125">TP' + ast(5, .28, 'round', 0) + '</span>'; }, as: '.4em', ag: '.05em' }
+    ];
+    var grid = document.getElementById('grid');
+    V.forEach(function (v) {
+      var mark = v.html();
+      var vars = '--as:' + v.as + ';--ag:' + (v.ag || 0) + ';';
+      var el = document.createElement('section');
+      el.className = 'v';
+      el.innerHTML =
+        '<div class="v-h"><b>' + v.k + ' / ' + v.name + '</b><span class="mono">' + v.k + '</span></div>' +
+        '<div class="stage"><div style="font-size:92px;' + vars + '">' + mark + '</div><div class="dark" style="font-size:92px;' + vars + '">' + mark + '</div></div>' +
+        '<div class="bar"><span style="font-size:24px;' + vars + '">' + mark + '</span><nav class="mono"><span>01 Work</span><span>02 Services</span></nav></div>' +
+        '<div class="fav">' +
+          '<span class="tab"><span class="tile" style="width:16px;height:16px;font-size:' + (v.k === 'G' ? 8 : 9) + 'px;' + vars + '">' + mark.replace('spin', '') + '</span>Tyler Paniagua</span>' +
+          '<span class="tile" style="width:32px;height:32px;font-size:' + (v.k === 'G' ? 15 : 17) + 'px;' + vars + '">' + mark.replace('spin', '') + '</span>' +
+          '<span class="tile" style="width:64px;height:64px;border-radius:14px;font-size:' + (v.k === 'G' ? 30 : 32) + 'px;' + vars + '">' + mark.replace('spin', '') + '</span>' +
+          '<span class="mono">16 / 32 / app</span>' +
+        '</div>' +
+        '<p class="note" style="padding-top:12px">' + v.note + '</p>';
+      grid.appendChild(el);
+    });
+  </script>
+</body>
+</html>

@@ -162,7 +162,7 @@ html.no-loader .loader, html:not(.js) .loader { display: none; }
 .card:hover .btn:not(.btn-ghost) { background: var(--accent); border-color: var(--accent); color: var(--ink); }
 .work-track { counter-reset: card; }
 .card { counter-increment: card; }
-.card-top { display: flex; justify-content: space-between; }
+.card-top { display: flex; justify-content: space-between; order: -1; }
 .card-top::after { content: none; }
 .card-num {
   font: 900 clamp(110px, 15vw, 240px)/.8 var(--display); font-variation-settings: "wdth" 62; letter-spacing: -.04em;

@@ -95,19 +95,84 @@
     dust: make(function () { var p = ball([0, 0, 0], 1); return [p[0] * 3.2, p[1] * 1.8, p[2] * 2]; })
   };
 
-  /* ---------- layout per shape: where it sits on screen ---------- */
+  /* ---------- logo shapes: sampled from real marks, filled in once loaded ---------- */
+  // Until a mark loads its slot holds the globe, so a morph never targets an empty set.
+  ['ta', 't42', 'tp'].forEach(function (k) { SHAPES[k] = new Float32Array(SHAPES.globe); });
+  function sample(name, img, w, h, keep) {
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
+    var px = g.getImageData(0, 0, w, h).data, pts = [], minX = w, maxX = 0, minY = h, maxY = 0;
+    for (var yy = 0; yy < h; yy++) for (var xx = 0; xx < w; xx++) {
+      var o = (yy * w + xx) * 4;
+      if (keep(px[o], px[o + 1], px[o + 2], px[o + 3])) {
+        pts.push(xx, yy);
+        if (xx < minX) minX = xx; if (xx > maxX) maxX = xx; if (yy < minY) minY = yy; if (yy > maxY) maxY = yy;
+      }
+    }
+    if (!pts.length) return;
+    var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, sc = 2 / Math.max(maxX - minX, maxY - minY), arr = SHAPES[name], n = pts.length / 2;
+    for (var i = 0; i < N; i++) {
+      var p = ((rnd() * n) | 0) * 2;
+      arr[i * 3] = (pts[p] + rnd() - cx) * sc;
+      arr[i * 3 + 1] = -(pts[p + 1] + rnd() - cy) * sc;
+      arr[i * 3 + 2] = jit(0.06);
+    }
+  }
+  function loadMark(name, src, keep) {
+    var img = new Image();
+    img.onload = function () { var r = img.width / img.height, w = 220; sample(name, img, w, Math.round(w / r), keep); };
+    img.src = src;
+  }
+  loadMark('ta', '/marks/ta.png', function (r, g, b, a) { return a > 140; });
+  // T42: the plate (gold) only, so the table reads as the negative space
+  loadMark('t42', '/marks/t42.png', function (r, g, b, a) { return a > 140 && r + g + b < 600; });
+  // TP*: set in the site's own display face once the font is ready
+  function drawTP() {
+    var c = document.createElement('canvas'), w = 360, h = 220; c.width = w; c.height = h;
+    var g = c.getContext('2d');
+    g.fillStyle = '#000';
+    try { g.fontStretch = 'ultra-condensed'; } catch (e) {}
+    g.font = '900 210px Archivo, "Arial Narrow", sans-serif';
+    g.textBaseline = 'alphabetic';
+    g.fillText('TP', 8, 196);
+    var tw = g.measureText('TP').width, ax = 8 + tw + 44, ay = 52, R = 38;
+    g.strokeStyle = '#000'; g.lineWidth = 15; g.lineCap = 'butt';
+    for (var s = 0; s < 6; s++) { var an = s * Math.PI / 3 + Math.PI / 2; g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax + Math.cos(an) * R, ay - Math.sin(an) * R); g.stroke(); }
+    sample('tp', c, w, h, function (r, gg, b, a) { return a > 140; });
+  }
+  (document.fonts ? document.fonts.load('900 100px Archivo') : Promise.resolve()).then(drawTP, drawTP);
+
+  /* ---------- layout per shape ---------- */
+  // Free shapes sit at a fraction of the viewport; venture marks lock onto their own card.
   var LAYOUT = {
     globe:   { cx: 0.72, cy: 0.44, s: 0.19, a: 0.75 },
-    golf:    { cx: 0.76, cy: 0.40, s: 0.15, a: 0.6 },
-    rings:   { cx: 0.76, cy: 0.40, s: 0.16, a: 0.6 },
-    network: { cx: 0.76, cy: 0.40, s: 0.14, a: 0.6 },
-    wave:    { cx: 0.74, cy: 0.40, s: 0.16, a: 0.6 },
-    vinyl:   { cx: 0.76, cy: 0.40, s: 0.17, a: 0.6 },
+    ta:      { card: 0, a: 0.85, flat: 1 },
+    t42:     { card: 1, a: 0.85, flat: 1 },
+    network: { card: 2, a: 0.7 },   // parked until the agentic engineering mark exists
+    tp:      { card: 3, a: 0.85, flat: 1 },
+    vinyl:   { card: 4, a: 0.7 },
     eq:      { cx: 0.80, cy: 0.62, s: 0.12, a: 0.5 },
     lattice: { cx: 0.78, cy: 0.50, s: 0.15, a: 0.55 },
     dust:    { cx: 0.50, cy: 0.50, s: 0.26, a: 0.35 }
   };
-  if (small) Object.keys(LAYOUT).forEach(function (k) { var l = LAYOUT[k]; l.cx = k === 'globe' ? 0.5 : 0.7; l.cy = k === 'globe' ? 0.34 : 0.2; l.s *= k === 'globe' ? 1.5 : 1.1; l.a *= 0.8; });
+  var cardEls = [];
+  function target(name) {
+    var l = LAYOUT[name], card = l.card != null && cardEls[l.card];
+    if (card) {
+      var cr = card.getBoundingClientRect();
+      if (!small) {
+        var top = card.querySelector('.card-top').getBoundingClientRect().bottom;
+        var bot = card.querySelector('.card-h').getBoundingClientRect().top;
+        // right of the big numeral, between the label row and the title
+        return { x: cr.left + cr.width * 0.7, y: (top + bot) / 2, r: Math.max(40, Math.min((bot - top) * 0.4, cr.width * 0.24)), a: l.a, flat: l.flat || 0 };
+      }
+      var nr = card.querySelector('.card-num').getBoundingClientRect();
+      return { x: cr.right - cr.width * 0.27, y: nr.top + nr.height / 2, r: nr.height * 0.62, a: l.a, flat: l.flat || 0 };
+    }
+    var m = Math.min(W, H * 1.4);
+    if (small) return { x: 0.5 * W, y: (name === 'globe' ? 0.34 : 0.3) * H, r: m * l.s * 1.5, a: l.a * 0.8, flat: 0 };
+    return { x: l.cx * W, y: l.cy * H, r: m * l.s, a: l.a, flat: l.flat || 0 };
+  }
 
   /* ---------- scroll keyframes: [scrollY, shapeName] ---------- */
   var keys = [[0, 'globe']];
@@ -115,8 +180,8 @@
   function topOf(el) { return el.getBoundingClientRect().top + scrollY; }
   function buildKeys() {
     var H = innerHeight, k = [[0, 'globe']];
-    var work = q('#work'), track = q('.work-track'), venture = ['golf', 'rings', 'network', 'wave', 'vinyl'];
-    var cards = Array.prototype.slice.call(document.querySelectorAll('.card'));
+    var work = q('#work'), track = q('.work-track'), venture = ['ta', 't42', 'network', 'tp', 'vinyl'];
+    var cards = cardEls = Array.prototype.slice.call(document.querySelectorAll('.card'));
     if (!small && work && track) {
       var dist = Math.max(1, track.scrollWidth - innerWidth), wt = topOf(work);
       venture.forEach(function (v, i) { k.push([wt + dist * (i / 4) * 0.92, v]); });
@@ -151,16 +216,17 @@
   addEventListener('pointermove', function (e) { mx = e.clientX; my = e.clientY; ttX = (e.clientX / W - 0.5); ttY = (e.clientY / H - 0.5); }, { passive: true });
   document.addEventListener('mouseleave', function () { mx = my = -9999; ttX = ttY = 0; });
 
-  var cur = { cx: 0.74, cy: 0.4, s: 0.3, a: 0.75 };
+  var cur = null;
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function wrap(a) { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; }
   function draw(time) {
     var y = scrollY, sc = scene(y), A = SHAPES[sc.a], B = SHAPES[sc.b], t = sc.t;
-    var la = LAYOUT[sc.a], lb = LAYOUT[sc.b];
-    // ease the layout so jumps between keyframes never pop
-    var e = reduce ? 1 : 0.12;
-    cur.cx += ((la.cx + (lb.cx - la.cx) * t) - cur.cx) * e;
-    cur.cy += ((la.cy + (lb.cy - la.cy) * t) - cur.cy) * e;
-    cur.s += ((la.s + (lb.s - la.s) * t) - cur.s) * e;
-    cur.a += ((la.a + (lb.a - la.a) * t) - cur.a) * e;
+    var ta = target(sc.a), tb = sc.b === sc.a ? ta : target(sc.b);
+    var goal = { x: lerp(ta.x, tb.x, t), y: lerp(ta.y, tb.y, t), r: lerp(ta.r, tb.r, t), a: lerp(ta.a, tb.a, t), flat: lerp(ta.flat, tb.flat, t) };
+    if (!cur) cur = goal;
+    // card-locked shapes track their card tightly; free shapes ease so keyframe jumps never pop
+    var e = reduce ? 1 : 0.2;
+    cur = { x: lerp(cur.x, goal.x, e), y: lerp(cur.y, goal.y, e), r: lerp(cur.r, goal.r, e), a: lerp(cur.a, goal.a, e), flat: lerp(cur.flat, goal.flat, 0.08) };
     tiltX += (ttX - tiltX) * 0.05; tiltY += (ttY - tiltY) * 0.05;
 
     ctx.clearRect(0, 0, W, H);
@@ -177,11 +243,14 @@
     }
 
     // shape
-    var yaw = time * 0.00018 + tiltX * 0.9, pitch = 0.32 + tiltY * 0.5;
+    // free shapes spin; flat marks face the viewer and only sway
+    var yaw = lerp(wrap(time * 0.00018), Math.sin(time * 0.0007) * 0.22, cur.flat) + tiltX * lerp(0.9, 0.5, cur.flat);
+    var pitch = lerp(0.32, 0.04, cur.flat) + tiltY * 0.5;
     var cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-    var S = Math.min(W, H * 1.4) * cur.s, ox = cur.cx * W, oy = cur.cy * H, f = 5;
+    var S = cur.r, ox = cur.x, oy = cur.y, f = 5;
     // morph midpoint scatter: particles bloom outward mid-flight
     var bloom = Math.sin(t * Math.PI) * 0.35;
+    var m2 = Math.max(60, S * 0.6), m2s = m2 * m2;
     ctx.globalAlpha = cur.a;
     for (var i = 0; i < N; i++) {
       var i3 = i * 3;
@@ -194,8 +263,8 @@
       var k = f / (f + z2);
       var px = ox + x1 * S * k, py = oy - y1 * S * k;
       var mdx = px - mx, mdy = py - my, md = mdx * mdx + mdy * mdy;
-      if (md < 14400) { var m = Math.sqrt(md) || 1, push = (1 - m / 120) * 28; px += mdx / m * push; py += mdy / m * push; }
-      var s = (0.9 + (1 - z2) * 0.9) * k;
+      if (md < m2s) { var m = Math.sqrt(md) || 1, push = (1 - m / m2) * 24; px += mdx / m * push; py += mdy / m * push; }
+      var s = (0.9 + (1 - z2) * 0.9) * k * lerp(1, 1.25, cur.flat);
       ctx.fillRect(px, py, s, s);
     }
     ctx.globalAlpha = 1;
