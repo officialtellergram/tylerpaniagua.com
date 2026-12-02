@@ -122,7 +122,7 @@
         renderRepos(repos);
       })
       .catch(function () {
-        repoList.innerHTML = '<li class="mono"><a href="https://github.com/' + GH_USER + '" target="_blank" rel="noopener"><span class="repo-n">github.com/' + GH_USER + '</span><span></span><span class="mono repo-m">&nearr;</span></a></li>';
+        repoList.innerHTML = '<li class="mono"><a href="https://github.com/' + GH_USER + '" target="_blank" rel="noopener"><span class="repo-n">github.com/' + GH_USER + '</span><span></span><span class="mono repo-m"><svg class="ar ar-ne" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 6h9M6.2 1.8 10.4 6l-4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"/></svg></span></a></li>';
       });
   })();
 

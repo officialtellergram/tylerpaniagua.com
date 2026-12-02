@@ -100,9 +100,9 @@
 
   /* ---------- logo shapes: sampled from real marks, filled in once loaded ---------- */
   // Until a mark loads its slot holds the globe, so a morph never targets an empty set.
-  ['ta', 'tp', 'orbit', 'reel'].forEach(function (k) { SHAPES[k] = new Float32Array(SHAPES.globe); });
+  ['ta', 'potion', 'tp', 'orbit', 'reel'].forEach(function (k) { SHAPES[k] = new Float32Array(SHAPES.globe); });
   SHAPES.tphero = SHAPES.tp; // same particles, hero-sized layout
-  var tpStar = null;
+  var tpStar = null, ASP = { t42: 1 };
 
   // asterisk: six solid spokes with depth (one per front: TA, T42, agentic, mixing, DJ, lab)
   SHAPES.asterisk = make(function (i, f) {
@@ -158,14 +158,16 @@
       arr[i * 3 + 1] = -(pts[p + 1] + rnd() - cy) * sc;
       arr[i * 3 + 2] = jit(0.06);
     }
+    ASP[name] = (maxX - minX + 1) / (maxY - minY + 1);
     return { cx: cx, cy: cy, sc: sc, minX: minX, minY: minY, maxX: maxX, maxY: maxY };
   }
   function loadMark(name, src, keep) {
     var img = new Image();
-    img.onload = function () { var r = img.width / img.height, w = 220; sample(name, img, w, Math.round(w / r), keep); };
+    img.onload = function () { var r = img.width / img.height, w = r > 1.3 ? 300 : 220; sample(name, img, w, Math.round(w / r), keep); };
     img.src = src;
   }
   loadMark('ta', '/marks/ta.png', function (r, g, b, a) { return a > 140; });
+  loadMark('potion', '/marks/potion.png', function (r, g, b, a) { return a > 140; });
   // TP*: set in the site's own display face once the font is ready
   function drawTP() {
     var FONT = '900 210px Archivo, "Arial Narrow", sans-serif', R = 38, ay = 52, h = 220;
@@ -212,24 +214,34 @@
     reel:    { cx: 0.74, cy: 0.32, s: 0.15, a: 0.85, flat: 1 },
     ta:      { card: 0, a: 0.85, flat: 1 },
     t42:     { card: 1, a: 0.85, flat: 1 },
-    network: { card: 2, a: 0.7 },   // parked until the agentic engineering mark exists
-    tp:      { card: 3, a: 0.85, flat: 1 },
-    vinyl:   { card: 4, a: 0.7 },
+    potion:  { card: 2, a: 0.85, flat: 1 },
+    network: { card: 3, a: 0.7 },   // parked until the agentic engineering mark exists
+    tp:      { card: 4, a: 0.85, flat: 1 },
+    vinyl:   { cx: 0.72, cy: 0.44, s: 0.19, a: 0.7 },
     eq:      { cx: 0.80, cy: 0.62, s: 0.12, a: 0.5 },
     lattice: { cx: 0.78, cy: 0.50, s: 0.15, a: 0.55 },
     dust:    { cx: 0.50, cy: 0.50, s: 0.34, a: 0.3 }
   };
   var cardEls = [];
+  var VENTURE = ['ta', 't42', 'potion', 'network', 'tp'], SOLID = { ta: 1, t42: 1, potion: 1, tp: 1 };
   function target(name) {
     var l = LAYOUT[name], card = l.card != null && cardEls[l.card];
     if (card) {
       // centred in the card's logo stage; the stage's --d tells the solid logo how big to be
       var st = card.querySelector('.card-stage'), sr = st.getBoundingClientRect();
-      var r = Math.max(30, Math.min(sr.width, sr.height) * 0.42);
+      var asp = ASP[name] || 1, fw = asp >= 1 ? 1 : asp, fh = asp >= 1 ? 1 / asp : 1;
+      var r = Math.max(30, Math.min(sr.width * 0.4 / fw, sr.height * 0.4 / fh));
       if (Math.abs((st._d || 0) - r) > 0.5) { st._d = r; st.style.setProperty('--d', (2 * r).toFixed(1) + 'px'); }
       return { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2, r: r, a: l.a, flat: l.flat || 0, spin: l.spin || 0, card: l.card };
     }
     var m = Math.min(W, H * 1.4);
+    if (small && HEROES.indexOf(name) >= 0) {
+      var ht = q('.hero-top'), hn = q('.hero-name');
+      if (ht && hn) {
+        var t0 = ht.getBoundingClientRect().bottom, t1 = hn.getBoundingClientRect().top;
+        return { x: 0.5 * W, y: (t0 + t1) / 2, r: Math.max(60, Math.min(W * 0.38, (t1 - t0) * 0.44)), a: l.a * 0.8, flat: l.flat || 0, spin: l.spin || 0, card: 'hero' };
+      }
+    }
     if (small) return { x: 0.5 * W, y: (HEROES.indexOf(name) >= 0 ? 0.34 : 0.3) * H, r: m * l.s * (name === 'dust' ? 1.1 : 1.5), a: l.a * 0.8, flat: l.flat || 0, spin: l.spin || 0 };
     return { x: l.cx * W, y: l.cy * H, r: m * l.s, a: l.a, flat: l.flat || 0, spin: l.spin || 0 };
   }
@@ -243,15 +255,12 @@
   function topOf(el) { return el.getBoundingClientRect().top + scrollY; }
   function buildKeys() {
     var H = innerHeight, k = [[0, HERO]];
-    var work = q('#work'), track = q('.work-track'), venture = ['ta', 't42', 'network', 'tp', 'vinyl'];
+    var work = q('#work'), track = q('.work-track'), venture = VENTURE;
     var cards = cardEls = Array.prototype.slice.call(document.querySelectorAll('.card'));
     // each mark is fully formed while its card sits in the middle of the screen
     if (!small && work && track) {
       var dist = Math.max(1, track.scrollWidth - innerWidth), wt = topOf(work);
-      cards.forEach(function (c, i) {
-        var p = (c.offsetLeft + c.offsetWidth / 2 - innerWidth / 2) / dist;
-        k.push([wt + Math.max(0, Math.min(1, p)) * dist, venture[i]]);
-      });
+      cards.forEach(function (c, i) { k.push([wt + dist * i / Math.max(1, cards.length - 1), venture[i]]); });
     } else cards.forEach(function (c, i) {
       var st = c.querySelector('.card-stage') || c;
       k.push([topOf(st) + st.offsetHeight / 2 - H / 2, venture[i]]);
@@ -285,25 +294,32 @@
   document.addEventListener('mouseleave', function () { mx = my = -9999; ttX = ttY = 0; });
 
   var cur = null, INK = '#0b0b0b', PAPER = '#ecebe6', dark = [], solid = [];
-  var VENTURE = ['ta', 't42', 'network', 'tp', 'vinyl'], SOLID = { ta: 1, t42: 1, tp: 1 };
   var PX = new Float32Array(N), PY = new Float32Array(N), PS = new Float32Array(N);
+  var CUR = null, hoverMix = 0, canHover = matchMedia('(hover: hover) and (pointer: fine)').matches, err = 0;
   function lerp(a, b, t) { return a + (b - a) * t; }
   function wrap(a) { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; }
   function draw(time) {
     var y = scrollY, sc = scene(y), A = SHAPES[sc.a], B = SHAPES[sc.b], t = sc.t;
-    var on = function (n) { return sc.a === n || sc.b === n; };
+    var hov = -1;
+    if (canHover && !small) for (var hc = 0; hc < cardEls.length; hc++) if (cardEls[hc].matches(':hover')) { hov = hc; break; }
+    var hname = hov >= 0 ? VENTURE[hov] : null;
+    hoverMix = hov >= 0 ? 1 : Math.max(0, hoverMix - 0.02);
+    var on = function (n) { return sc.a === n || sc.b === n || hname === n; };
     if (on('tp') || on('tphero') || on('orbit') || on('reel')) spinStar(time);
     if (on('orbit')) buildOrbit(time);
     if (on('reel')) buildReel(time);
     var ta = target(sc.a), tb = sc.b === sc.a ? ta : target(sc.b);
     var goal = { x: lerp(ta.x, tb.x, t), y: lerp(ta.y, tb.y, t), r: lerp(ta.r, tb.r, t), a: lerp(ta.a, tb.a, t), flat: lerp(ta.flat, tb.flat, t), spin: lerp(ta.spin, tb.spin, t) };
+    if (hname) goal = target(hname);
     if (!cur) cur = goal;
     // card-locked shapes track their card tightly; free shapes ease so keyframe jumps never pop
     var e = reduce || (ta.card != null && tb.card != null) ? 1 : (ta.card != null || tb.card != null) ? 0.35 : 0.2;
+    if (hoverMix > 0 && !reduce) e = 0.14;
     cur = { x: lerp(cur.x, goal.x, e), y: lerp(cur.y, goal.y, e), r: lerp(cur.r, goal.r, e), a: lerp(cur.a, goal.a, e), flat: lerp(cur.flat, goal.flat, 0.08), spin: lerp(cur.spin, goal.spin, 0.08) };
     var solidAll = 0;
     for (var si = 0; si < cardEls.length; si++) {
-      var nm2 = VENTURE[si], w = (sc.a === nm2 ? 1 - t : 0) + (sc.b === nm2 && sc.b !== sc.a ? t : 0);
+      var nm2 = VENTURE[si], w = hname ? (si === hov ? 1 : 0) : (sc.a === nm2 ? 1 - t : 0) + (sc.b === nm2 && sc.b !== sc.a ? t : 0);
+      w *= 1 - smooth(err / 0.06); // only once the dots have actually arrived
       var want = SOLID[nm2] ? smooth((w - 0.88) / 0.12) : 0;
       solid[si] = reduce ? want : (solid[si] || 0) + (want - (solid[si] || 0)) * 0.25;
       if (solid[si] > solidAll) solidAll = solid[si];
@@ -345,13 +361,27 @@
     var cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     var S = cur.r, ox = cur.x, oy = cur.y, f = 5;
     // morph midpoint scatter: particles bloom outward mid-flight
-    var bloom = Math.sin(t * Math.PI) * 0.35;
+    var bloom = Math.sin(t * Math.PI) * 0.35, H2 = hname ? SHAPES[hname] : null;
+    var kk = hoverMix > 0 && !reduce ? 0.085 : 1, es = 0, en = 0;
+    if (!CUR) CUR = new Float32Array(N * 3);
     var za = time * 0.00105 * cur.spin, zc = Math.cos(za), zs = Math.sin(za);
     var m2 = Math.max(60, S * 0.6), m2s = m2 * m2;
     for (var i = 0; i < N; i++) {
       var i3 = i * 3;
-      var x = A[i3] + (B[i3] - A[i3]) * t, yy = A[i3 + 1] + (B[i3 + 1] - A[i3 + 1]) * t, z = A[i3 + 2] + (B[i3 + 2] - A[i3 + 2]) * t;
-      if (bloom) { var h = ((i * 7919) % 1000) / 1000 - 0.5; x += h * bloom; yy += Math.sin(i) * bloom * 0.5; z += Math.cos(i) * bloom * 0.5; }
+      var x, yy, z;
+      if (H2) { x = H2[i3]; yy = H2[i3 + 1]; z = H2[i3 + 2]; }
+      else {
+        x = A[i3] + (B[i3] - A[i3]) * t; yy = A[i3 + 1] + (B[i3 + 1] - A[i3 + 1]) * t; z = A[i3 + 2] + (B[i3 + 2] - A[i3 + 2]) * t;
+        if (bloom) { var h = ((i * 7919) % 1000) / 1000 - 0.5; x += h * bloom; yy += Math.sin(i) * bloom * 0.5; z += Math.cos(i) * bloom * 0.5; }
+      }
+      if (kk < 1) {
+        var dx0 = x - CUR[i3], dy0 = yy - CUR[i3 + 1], dz0 = z - CUR[i3 + 2];
+        // arc through a loose cloud mid-flight instead of sliding straight
+        var lift = Math.min(1, Math.abs(dx0) + Math.abs(dy0)) * 0.025;
+        CUR[i3] += dx0 * kk + Math.sin(i * 1.7) * lift; CUR[i3 + 1] += dy0 * kk + Math.cos(i * 2.3) * lift; CUR[i3 + 2] += dz0 * kk;
+        if ((i & 7) === 0) { es += Math.abs(dx0) + Math.abs(dy0); en++; }
+        x = CUR[i3]; yy = CUR[i3 + 1]; z = CUR[i3 + 2];
+      } else { CUR[i3] = x; CUR[i3 + 1] = yy; CUR[i3 + 2] = z; }
       // breathe
       if (!reduce) { yy += Math.sin(time * 0.0012 + i * 0.37) * 0.008; }
       if (cur.spin > 0.01) { var xr = x * zc - yy * zs; yy = x * zs + yy * zc; x = xr; }
@@ -366,7 +396,8 @@
       for (var pi = 0; pi < panels.length; pi++) { var pr = panels[pi]; if (px >= pr.left && px <= pr.right && py >= pr.top && py <= pr.bottom) { inPanel = 1; break; } }
       PX[i] = px; PY[i] = py; PS[i] = inPanel ? -s : s; // sign marks paper-coloured dots
     }
-    ctx.globalAlpha = cur.a * (1 - solidAll * 0.9);
+    err = en ? es / en : 0;
+    ctx.globalAlpha = cur.a * (1 - solidAll); // no dot fringe around a solid mark
     ctx.fillStyle = INK;
     for (var q1 = 0; q1 < N; q1++) if (PS[q1] > 0) ctx.fillRect(PX[q1], PY[q1], PS[q1], PS[q1]);
     if (panels.length) {
