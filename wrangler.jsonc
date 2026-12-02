@@ -6,9 +6,10 @@
     "directory": "./public",
     "not_found_handling": "404-page"
   },
-  "routes": [
-    { "pattern": "tylerpaniagua.com", "custom_domain": true },
-    { "pattern": "www.tylerpaniagua.com", "custom_domain": true }
-  ],
+  // Custom domain is switched off while v1 is in preview. To go live, uncomment this block:
+  // "routes": [
+  //   { "pattern": "tylerpaniagua.com", "custom_domain": true },
+  //   { "pattern": "www.tylerpaniagua.com", "custom_domain": true }
+  // ],
   "workers_dev": true
 }
