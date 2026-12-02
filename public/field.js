@@ -335,7 +335,7 @@
     var e = reduce || (ta.card != null && tb.card != null) ? 1 : (ta.card != null || tb.card != null) ? 0.35 : 0.2;
     if (hoverMix > 0 && !reduce) e = 0.14;
     cur = { x: lerp(cur.x, goal.x, e), y: lerp(cur.y, goal.y, e), r: lerp(cur.r, goal.r, e), a: lerp(cur.a, goal.a, e), flat: lerp(cur.flat, goal.flat, 0.08), spin: lerp(cur.spin, goal.spin, 0.08) };
-    var solidAll = 0, settleWant = 0;
+    var solidAll = 0, settleWant = 0, wantAll = 0;
     // the canvas redraws once a frame while the page scrolls natively, so mid-fling the dots trail
     // the card slightly: hand over to the solid mark only when the scroll has slowed (no visible hop)
     vel += (Math.abs(y - (lastY == null ? y : lastY)) - vel) * 0.18; lastY = y;
@@ -349,8 +349,10 @@
       w *= 1 - smooth(err / 0.06); // only once the dots have actually arrived
       // dots settle flat first, then the solid mark fades up over them
       if (SOLID[nm2]) settleWant = Math.max(settleWant, smooth((w - 0.5) / 0.4));
-      var want = SOLID[nm2] ? smooth((w - 0.8) / 0.2) * smooth((settle - 0.75) / 0.25) * still : 0;
-      solid[si] = reduce ? want : (solid[si] || 0) + (want - (solid[si] || 0)) * 0.1;
+      // phones: a settled card goes straight to its solid mark (no dim-dots step after a fling)
+      var want = !SOLID[nm2] ? 0 : small ? smooth((w - 0.8) / 0.15) : smooth((w - 0.8) / 0.2) * smooth((settle - 0.75) / 0.25) * still;
+      if (want > wantAll) wantAll = want;
+      solid[si] = reduce ? want : (solid[si] || 0) + (want - (solid[si] || 0)) * (small ? 0.25 : 0.1);
       if (solid[si] > solidAll) solidAll = solid[si];
       var stg = cardEls[si].querySelector('.card-stage');
       if (stg && Math.abs((stg._s || 0) - solid[si]) > 0.004) { stg._s = solid[si]; stg.style.setProperty('--solid', solid[si].toFixed(3)); }
@@ -428,7 +430,7 @@
       PX[i] = px - s / 2; PY[i] = py - s / 2; PS[i] = inPanel ? -s : s; // sign marks paper-coloured dots
     }
     err = en ? es / en : 0;
-    ctx.globalAlpha = cur.a * (1 - solidAll * solidAll) * (1 - flingHide); // dots hold while the solid fades up, then go (no fringe)
+    ctx.globalAlpha = cur.a * (1 - solidAll * solidAll) * (1 - flingHide) * (small ? 1 - wantAll : 1); // dots hold while the solid fades up, then go (no fringe)
     ctx.fillStyle = INK;
     for (var q1 = 0; q1 < N; q1++) if (PS[q1] > 0) ctx.fillRect(PX[q1], PY[q1], PS[q1], PS[q1]);
     if (panels.length) {
