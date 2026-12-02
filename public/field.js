@@ -97,7 +97,45 @@
 
   /* ---------- logo shapes: sampled from real marks, filled in once loaded ---------- */
   // Until a mark loads its slot holds the globe, so a morph never targets an empty set.
-  ['ta', 't42', 'tp'].forEach(function (k) { SHAPES[k] = new Float32Array(SHAPES.globe); });
+  ['ta', 't42', 'tp', 'orbit', 'reel'].forEach(function (k) { SHAPES[k] = new Float32Array(SHAPES.globe); });
+  SHAPES.tphero = SHAPES.tp; // same particles, hero-sized layout
+  var tpStar = null;
+
+  // asterisk: six solid spokes with depth (one per front: TA, T42, agentic, mixing, DJ, lab)
+  SHAPES.asterisk = make(function (i, f) {
+    if (f < 0.06) return ball([0, 0, 0], 0.16);
+    var s = i % 6, a = s / 6 * TAU + Math.PI / 2, along = 0.1 + rnd() * 0.9, across = (rnd() - 0.5) * 0.2, d = (rnd() - 0.5) * 0.2;
+    return [Math.cos(a) * along - Math.sin(a) * across, Math.sin(a) * along + Math.cos(a) * across, d];
+  });
+
+  /* ---------- live shapes: rebuilt each frame while on screen ---------- */
+  var SAT = ['ta', 't42', 'network', 'tp', 'vinyl'];
+  function spinStar(time) {
+    if (!tpStar) return;
+    var an = time * 0.00105, c = Math.cos(an), s = Math.sin(an), arr = SHAPES.tp, b = tpStar.base;
+    for (var j = 0; j < tpStar.idx.length; j++) {
+      var p = tpStar.idx[j] * 3, x = b[j * 2], y = b[j * 2 + 1];
+      arr[p] = tpStar.cx + x * c - y * s; arr[p + 1] = tpStar.cy + x * s + y * c;
+    }
+  }
+  function buildOrbit(time) {
+    var arr = SHAPES.orbit, ast = SHAPES.asterisk, core = (N * 0.34) | 0, an = time * 0.00105, c = Math.cos(an), s = Math.sin(an), ring = time * 0.00025;
+    for (var i = 0; i < N; i++) {
+      var p = i * 3;
+      if (i < core) { var x = ast[p] * 0.5, y = ast[p + 1] * 0.5; arr[p] = x * c - y * s; arr[p + 1] = x * s + y * c; arr[p + 2] = ast[p + 2] * 0.5; continue; }
+      var k = i % 5, src = SHAPES[SAT[k]], a = k / 5 * TAU + ring;
+      // the vinyl lies flat in its own shape; stand it up so it faces the viewer
+      var lx = src[p], ly = k === 4 ? -src[p + 2] : src[p + 1], lz = k === 4 ? src[p + 1] : src[p + 2];
+      arr[p] = Math.cos(a) * 1.25 + lx * 0.27;
+      arr[p + 1] = Math.sin(a) * 0.42 + ly * 0.27;
+      arr[p + 2] = Math.sin(a) * 0.8 + lz * 0.27;
+    }
+  }
+  function buildReel(time) {
+    var ph = time / 3600, k = Math.floor(ph) % 5, u = smooth(((ph % 1) - 0.76) / 0.24);
+    var A = SHAPES[SAT[k]], B = SHAPES[SAT[(k + 1) % 5]], arr = SHAPES.reel;
+    for (var i = 0; i < N * 3; i++) arr[i] = A[i] + (B[i] - A[i]) * u;
+  }
   function sample(name, img, w, h, keep) {
     var c = document.createElement('canvas'); c.width = w; c.height = h;
     var g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
@@ -109,7 +147,7 @@
         if (xx < minX) minX = xx; if (xx > maxX) maxX = xx; if (yy < minY) minY = yy; if (yy > maxY) maxY = yy;
       }
     }
-    if (!pts.length) return;
+    if (!pts.length) return null;
     var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, sc = 2 / Math.max(maxX - minX, maxY - minY), arr = SHAPES[name], n = pts.length / 2;
     for (var i = 0; i < N; i++) {
       var p = ((rnd() * n) | 0) * 2;
@@ -117,6 +155,7 @@
       arr[i * 3 + 1] = -(pts[p + 1] + rnd() - cy) * sc;
       arr[i * 3 + 2] = jit(0.06);
     }
+    return { cx: cx, cy: cy, sc: sc };
   }
   function loadMark(name, src, keep) {
     var img = new Image();
@@ -136,9 +175,15 @@
     g.textBaseline = 'alphabetic';
     g.fillText('TP', 8, 196);
     var tw = g.measureText('TP').width, ax = 8 + tw + 44, ay = 52, R = 38;
-    g.strokeStyle = '#000'; g.lineWidth = 15; g.lineCap = 'butt';
+    g.strokeStyle = '#000'; g.lineWidth = 17; g.lineCap = 'butt';
     for (var s = 0; s < 6; s++) { var an = s * Math.PI / 3 + Math.PI / 2; g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax + Math.cos(an) * R, ay - Math.sin(an) * R); g.stroke(); }
-    sample('tp', c, w, h, function (r, gg, b, a) { return a > 140; });
+    var nm = sample('tp', c, w, h, function (r, gg, b, a) { return a > 140; });
+    if (!nm) return;
+    var edge = (ax - R - 6 - nm.cx) * nm.sc, scx = (ax - nm.cx) * nm.sc, scy = -(ay - nm.cy) * nm.sc, arr = SHAPES.tp, idx = [];
+    for (var i = 0; i < N; i++) if (arr[i * 3] > edge && arr[i * 3 + 1] > scy - R * nm.sc * 1.2) idx.push(i);
+    var base = new Float32Array(idx.length * 2);
+    idx.forEach(function (p, j) { base[j * 2] = arr[p * 3] - scx; base[j * 2 + 1] = arr[p * 3 + 1] - scy; });
+    tpStar = { idx: idx, base: base, cx: scx, cy: scy };
   }
   (document.fonts ? document.fonts.load('900 100px Archivo') : Promise.resolve()).then(drawTP, drawTP);
 
@@ -146,6 +191,10 @@
   // Free shapes sit at a fraction of the viewport; venture marks lock onto their own card.
   var LAYOUT = {
     globe:   { cx: 0.72, cy: 0.44, s: 0.19, a: 0.75 },
+    asterisk:{ cx: 0.74, cy: 0.34, s: 0.16, a: 0.8, flat: 0.6, spin: 1 },
+    tphero:  { cx: 0.72, cy: 0.3, s: 0.15, a: 0.85, flat: 1 },
+    orbit:   { cx: 0.7, cy: 0.33, s: 0.16, a: 0.8, flat: 1 },
+    reel:    { cx: 0.74, cy: 0.32, s: 0.15, a: 0.85, flat: 1 },
     ta:      { card: 0, a: 0.85, flat: 1 },
     t42:     { card: 1, a: 0.85, flat: 1 },
     network: { card: 2, a: 0.7 },   // parked until the agentic engineering mark exists
@@ -164,22 +213,26 @@
         var top = card.querySelector('.card-top').getBoundingClientRect().bottom;
         var bot = card.querySelector('.card-h').getBoundingClientRect().top;
         // right of the big numeral, between the label row and the title
-        return { x: cr.left + cr.width * 0.7, y: (top + bot) / 2, r: Math.max(40, Math.min((bot - top) * 0.4, cr.width * 0.24)), a: l.a, flat: l.flat || 0 };
+        return { x: cr.left + cr.width * 0.7, y: (top + bot) / 2, r: Math.max(40, Math.min((bot - top) * 0.4, cr.width * 0.24)), a: l.a, flat: l.flat || 0, spin: l.spin || 0 };
       }
       var nr = card.querySelector('.card-num').getBoundingClientRect();
-      return { x: cr.right - cr.width * 0.27, y: nr.top + nr.height / 2, r: nr.height * 0.62, a: l.a, flat: l.flat || 0 };
+      return { x: cr.right - cr.width * 0.27, y: nr.top + nr.height / 2, r: nr.height * 0.62, a: l.a, flat: l.flat || 0, spin: l.spin || 0 };
     }
     var m = Math.min(W, H * 1.4);
-    if (small) return { x: 0.5 * W, y: (name === 'globe' ? 0.34 : 0.3) * H, r: m * l.s * 1.5, a: l.a * 0.8, flat: 0 };
-    return { x: l.cx * W, y: l.cy * H, r: m * l.s, a: l.a, flat: l.flat || 0 };
+    if (small) return { x: 0.5 * W, y: (HEROES.indexOf(name) >= 0 ? 0.34 : 0.3) * H, r: m * l.s * 1.5, a: l.a * 0.8, flat: l.flat || 0, spin: l.spin || 0 };
+    return { x: l.cx * W, y: l.cy * H, r: m * l.s, a: l.a, flat: l.flat || 0, spin: l.spin || 0 };
   }
 
   /* ---------- scroll keyframes: [scrollY, shapeName] ---------- */
-  var keys = [[0, 'globe']];
+  var HEROES = ['globe', 'asterisk', 'tphero', 'orbit', 'reel'];
+  var HERO = (location.search.match(/[?&]hero=(\w+)/) || [])[1];
+  var heroLab = !!HERO;
+  if (HEROES.indexOf(HERO) < 0) HERO = 'globe';
+  var keys = [[0, HERO]];
   function q(s) { return document.querySelector(s); }
   function topOf(el) { return el.getBoundingClientRect().top + scrollY; }
   function buildKeys() {
-    var H = innerHeight, k = [[0, 'globe']];
+    var H = innerHeight, k = [[0, HERO]];
     var work = q('#work'), track = q('.work-track'), venture = ['ta', 't42', 'network', 'tp', 'vinyl'];
     var cards = cardEls = Array.prototype.slice.call(document.querySelectorAll('.card'));
     if (!small && work && track) {
@@ -221,12 +274,16 @@
   function wrap(a) { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; }
   function draw(time) {
     var y = scrollY, sc = scene(y), A = SHAPES[sc.a], B = SHAPES[sc.b], t = sc.t;
+    var on = function (n) { return sc.a === n || sc.b === n; };
+    if (on('tp') || on('tphero') || on('orbit') || on('reel')) spinStar(time);
+    if (on('orbit')) buildOrbit(time);
+    if (on('reel')) buildReel(time);
     var ta = target(sc.a), tb = sc.b === sc.a ? ta : target(sc.b);
-    var goal = { x: lerp(ta.x, tb.x, t), y: lerp(ta.y, tb.y, t), r: lerp(ta.r, tb.r, t), a: lerp(ta.a, tb.a, t), flat: lerp(ta.flat, tb.flat, t) };
+    var goal = { x: lerp(ta.x, tb.x, t), y: lerp(ta.y, tb.y, t), r: lerp(ta.r, tb.r, t), a: lerp(ta.a, tb.a, t), flat: lerp(ta.flat, tb.flat, t), spin: lerp(ta.spin, tb.spin, t) };
     if (!cur) cur = goal;
     // card-locked shapes track their card tightly; free shapes ease so keyframe jumps never pop
     var e = reduce ? 1 : 0.2;
-    cur = { x: lerp(cur.x, goal.x, e), y: lerp(cur.y, goal.y, e), r: lerp(cur.r, goal.r, e), a: lerp(cur.a, goal.a, e), flat: lerp(cur.flat, goal.flat, 0.08) };
+    cur = { x: lerp(cur.x, goal.x, e), y: lerp(cur.y, goal.y, e), r: lerp(cur.r, goal.r, e), a: lerp(cur.a, goal.a, e), flat: lerp(cur.flat, goal.flat, 0.08), spin: lerp(cur.spin, goal.spin, 0.08) };
     tiltX += (ttX - tiltX) * 0.05; tiltY += (ttY - tiltY) * 0.05;
 
     ctx.clearRect(0, 0, W, H);
@@ -250,6 +307,7 @@
     var S = cur.r, ox = cur.x, oy = cur.y, f = 5;
     // morph midpoint scatter: particles bloom outward mid-flight
     var bloom = Math.sin(t * Math.PI) * 0.35;
+    var za = time * 0.00105 * cur.spin, zc = Math.cos(za), zs = Math.sin(za);
     var m2 = Math.max(60, S * 0.6), m2s = m2 * m2;
     ctx.globalAlpha = cur.a;
     for (var i = 0; i < N; i++) {
@@ -258,6 +316,7 @@
       if (bloom) { var h = ((i * 7919) % 1000) / 1000 - 0.5; x += h * bloom; yy += Math.sin(i) * bloom * 0.5; z += Math.cos(i) * bloom * 0.5; }
       // breathe
       if (!reduce) { yy += Math.sin(time * 0.0012 + i * 0.37) * 0.008; }
+      if (cur.spin > 0.01) { var xr = x * zc - yy * zs; yy = x * zs + yy * zc; x = xr; }
       var x1 = x * cyw + z * syw, z1 = -x * syw + z * cyw;
       var y1 = yy * cp - z1 * sp, z2 = yy * sp + z1 * cp;
       var k = f / (f + z2);
@@ -274,6 +333,19 @@
   addEventListener('resize', function () { size(); small = matchMedia('(max-width: 820px)').matches; buildKeys(); });
   addEventListener('load', buildKeys);
   window.TPField = { refresh: buildKeys };
+  if (heroLab) {
+    var names = { globe: 'Globe', asterisk: 'Asterisk', tphero: 'TP*', orbit: 'Orbit', reel: 'Reel' };
+    var bar = document.createElement('div'); bar.className = 'hero-lab mono';
+    bar.innerHTML = '<span>Hero shape</span>' + HEROES.map(function (h, i) { return '<button data-h="' + h + '">' + (i + 1) + ' ' + names[h] + '</button>'; }).join('');
+    document.body.appendChild(bar);
+    var markOn = function () { Array.prototype.forEach.call(bar.querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-h') === HERO); }); };
+    bar.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      HERO = b.getAttribute('data-h'); buildKeys(); markOn();
+      history.replaceState(null, '', '?hero=' + HERO);
+    });
+    markOn();
+  }
   if (reduce) { draw(0); addEventListener('scroll', function () { draw(0); }, { passive: true }); }
   else (function frame(time) { draw(time); requestAnimationFrame(frame); })(0);
 })();

@@ -95,7 +95,14 @@ html.no-loader .loader, html:not(.js) .loader { display: none; }
   padding: 0 var(--pad); color: var(--paper); mix-blend-mode: difference;
 }
 .bar-mark { font: 900 22px/1 var(--display); font-variation-settings: "wdth" 62; text-decoration: none; letter-spacing: -.01em; }
-.bar-mark sup { font-size: 9px; vertical-align: top; }
+.bar-ast { position: fixed; z-index: 82; width: 11px; height: 11px; left: 0; top: 0; pointer-events: none; }
+.bar-ast svg { display: block; width: 100%; height: 100%; animation: spin 6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+html:not(.no-loader) .bar-ast { opacity: 0; }
+.hero-lab { position: fixed; left: var(--pad); bottom: var(--pad); z-index: 85; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: var(--ink); color: var(--paper); padding: 8px; }
+.hero-lab span { padding: 0 6px; color: #9a988f; }
+.hero-lab button { font: inherit; text-transform: uppercase; background: transparent; color: var(--paper); border: 1px solid #555; padding: 7px 10px; cursor: pointer; }
+.hero-lab button.on, .hero-lab button:hover { background: var(--accent); border-color: var(--accent); color: var(--ink); }
 .bar-nav { display: flex; gap: clamp(12px, 3vw, 40px); justify-self: center; }
 .bar-nav a { text-decoration: none; position: relative; }
 .bar-nav a i { font-style: normal; opacity: .55; margin-right: 4px; }
@@ -292,6 +299,6 @@ html.no-loader .loader, html:not(.js) .loader { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .grain, .dot, .tag-live::before, .hero-scroll em { animation: none; }
+  .grain, .dot, .tag-live::before, .hero-scroll em, .bar-ast svg { animation: none; }
   * { transition-duration: .01ms !important; }
 }

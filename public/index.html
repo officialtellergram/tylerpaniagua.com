@@ -12,7 +12,9 @@
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary">
   <meta name="theme-color" content="#0b0b0b">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="/favicon-16.png" sizes="16x16" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -33,6 +35,7 @@
 </head>
 <body>
   <canvas class="pfield" aria-hidden="true"></canvas>
+  <span class="bar-ast" aria-hidden="true"><svg viewBox="0 0 100 100"><g stroke="#ff3d00" stroke-width="17"><line x1="50" y1="50" x2="50" y2="0"/><line x1="50" y1="50" x2="93.3" y2="25"/><line x1="50" y1="50" x2="93.3" y2="75"/><line x1="50" y1="50" x2="50" y2="100"/><line x1="50" y1="50" x2="6.7" y2="75"/><line x1="50" y1="50" x2="6.7" y2="25"/></g></svg></span>
   <div class="grain" aria-hidden="true"></div>
   <nav class="rail mono" aria-hidden="true"><a href="#top" data-rail="top"><i></i><span>Index</span></a><a href="#work" data-rail="work"><i></i><span>Work</span></a><a href="#services" data-rail="services"><i></i><span>Services</span></a><a href="#lab" data-rail="lab"><i></i><span>Lab</span></a><a href="#contact" data-rail="contact"><i></i><span>Contact</span></a><b class="rail-fill"></b></nav>
   <div class="cursor" aria-hidden="true"><span class="cursor-label"></span></div>
@@ -44,7 +47,7 @@
   </div>
 
   <header class="bar">
-    <a class="bar-mark" href="#top" aria-label="Tyler Paniagua, back to top">TP<sup>&reg;</sup></a>
+    <a class="bar-mark" href="#top" aria-label="Tyler Paniagua, back to top"><span class="bar-tp">TP</span></a>
     <nav class="bar-nav mono" aria-label="Sections">
       <a href="#work"><i>01</i> Work</a>
       <a href="#services"><i>02</i> Services</a>

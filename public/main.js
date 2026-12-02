@@ -47,6 +47,12 @@
     heroName.style.fontSize = Math.min(100 * avail / widest * 0.985, maxByHeight) + 'px';
   }
 
+  /* ---------- header asterisk sits just after the TP letters ---------- */
+  var barAst = $('.bar-ast'), barTp = $('.bar-tp');
+  function placeAst() { var r = barTp.getBoundingClientRect(); barAst.style.transform = 'translate(' + (r.right + 1) + 'px,' + (r.top + 1) + 'px)'; }
+  placeAst(); addEventListener('resize', placeAst);
+  if (document.fonts) document.fonts.ready.then(placeAst);
+
   /* ---------- service shortcuts prefill the form ---------- */
   function pickService(name) {
     var r = $('.chips input[value="' + name.replace(/"/g, '') + '"]');
