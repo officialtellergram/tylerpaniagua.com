@@ -158,7 +158,7 @@
       arr[i * 3 + 1] = -(pts[p + 1] + rnd() - cy) * sc;
       arr[i * 3 + 2] = jit(0.06);
     }
-    return { cx: cx, cy: cy, sc: sc };
+    return { cx: cx, cy: cy, sc: sc, minX: minX, minY: minY, maxX: maxX, maxY: maxY };
   }
   function loadMark(name, src, keep) {
     var img = new Image();
@@ -186,6 +186,19 @@
     var base = new Float32Array(idx.length * 2);
     idx.forEach(function (p, j) { base[j * 2] = arr[p * 3] - scx; base[j * 2 + 1] = arr[p * 3 + 1] - scy; });
     tpStar = { idx: idx, base: base, cx: scx, cy: scy };
+    // solid version: letters as a mask image framed exactly like the particle set; the asterisk is a live spinning SVG
+    var bw = nm.maxX - nm.minX + 1, bh = nm.maxY - nm.minY + 1, lc = document.createElement('canvas'), lg = lc.getContext('2d');
+    var side = Math.max(bw, bh); lc.width = side; lc.height = side;
+    lg.font = FONT; try { lg.fontStretch = 'ultra-condensed'; } catch (e) {}
+    lg.fillStyle = '#000'; lg.textBaseline = 'alphabetic';
+    lg.fillText('TP', 8 - nm.minX + (side - bw) / 2, 196 - nm.minY + (side - bh) / 2);
+    var logo = document.querySelector('.card-logo-tp'), stage = logo && logo.parentNode;
+    if (logo) {
+      logo.style.setProperty('--logo', 'url(' + lc.toDataURL() + ')');
+      stage.style.setProperty('--ax', scx.toFixed(4));
+      stage.style.setProperty('--ay', (-scy).toFixed(4));
+      stage.style.setProperty('--as', (2 * R * nm.sc).toFixed(4));
+    }
   }
   (document.fonts ? document.fonts.load('900 100px Archivo') : Promise.resolve()).then(drawTP, drawTP);
 
@@ -204,25 +217,20 @@
     vinyl:   { card: 4, a: 0.7 },
     eq:      { cx: 0.80, cy: 0.62, s: 0.12, a: 0.5 },
     lattice: { cx: 0.78, cy: 0.50, s: 0.15, a: 0.55 },
-    dust:    { cx: 0.50, cy: 0.50, s: 0.26, a: 0.35 }
+    dust:    { cx: 0.50, cy: 0.50, s: 0.34, a: 0.3 }
   };
   var cardEls = [];
   function target(name) {
     var l = LAYOUT[name], card = l.card != null && cardEls[l.card];
     if (card) {
-      var cr = card.getBoundingClientRect(), nr = card.querySelector('.card-num').getBoundingClientRect();
-      var pad = parseFloat(getComputedStyle(card).paddingRight) || 20;
-      var left = nr.left + nr.width * 0.92, right = cr.right - pad, half = (right - left) / 2;
-      if (!small) {
-        // the open space right of the numeral, between the label row and the title
-        var top = card.querySelector('.card-top').getBoundingClientRect().bottom;
-        var bot = card.querySelector('.card-h').getBoundingClientRect().top;
-        return { x: left + half, y: (top + bot) / 2, r: Math.max(40, Math.min((bot - top) * 0.42, half * 0.9)), a: l.a, flat: l.flat || 0, spin: l.spin || 0 };
-      }
-      return { x: left + half, y: nr.top + nr.height / 2, r: Math.max(30, Math.min(nr.height * 0.6, half * 0.9)), a: l.a, flat: l.flat || 0, spin: l.spin || 0 };
+      // centred in the card's logo stage; the stage's --d tells the solid logo how big to be
+      var st = card.querySelector('.card-stage'), sr = st.getBoundingClientRect();
+      var r = Math.max(30, Math.min(sr.width, sr.height) * 0.42);
+      if (Math.abs((st._d || 0) - r) > 0.5) { st._d = r; st.style.setProperty('--d', (2 * r).toFixed(1) + 'px'); }
+      return { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2, r: r, a: l.a, flat: l.flat || 0, spin: l.spin || 0, card: l.card };
     }
     var m = Math.min(W, H * 1.4);
-    if (small) return { x: 0.5 * W, y: (HEROES.indexOf(name) >= 0 ? 0.34 : 0.3) * H, r: m * l.s * 1.5, a: l.a * 0.8, flat: l.flat || 0, spin: l.spin || 0 };
+    if (small) return { x: 0.5 * W, y: (HEROES.indexOf(name) >= 0 ? 0.34 : 0.3) * H, r: m * l.s * (name === 'dust' ? 1.1 : 1.5), a: l.a * 0.8, flat: l.flat || 0, spin: l.spin || 0 };
     return { x: l.cx * W, y: l.cy * H, r: m * l.s, a: l.a, flat: l.flat || 0, spin: l.spin || 0 };
   }
 
@@ -237,13 +245,18 @@
     var H = innerHeight, k = [[0, HERO]];
     var work = q('#work'), track = q('.work-track'), venture = ['ta', 't42', 'network', 'tp', 'vinyl'];
     var cards = cardEls = Array.prototype.slice.call(document.querySelectorAll('.card'));
+    // each mark is fully formed while its card sits in the middle of the screen
     if (!small && work && track) {
       var dist = Math.max(1, track.scrollWidth - innerWidth), wt = topOf(work);
-      venture.forEach(function (v, i) { k.push([wt + dist * (i / 4) * 0.92, v]); });
-    } else cards.forEach(function (c, i) { k.push([topOf(c) - H * 0.45, venture[i]]); });
-    k.push([topOf(q('#services')) - H * 0.35, 'eq']);
-    k.push([topOf(q('#lab')) - H * 0.35, 'lattice']);
-    k.push([topOf(q('#contact')) - H * 0.5, 'dust']);
+      cards.forEach(function (c, i) {
+        var p = (c.offsetLeft + c.offsetWidth / 2 - innerWidth / 2) / dist;
+        k.push([wt + Math.max(0, Math.min(1, p)) * dist, venture[i]]);
+      });
+    } else cards.forEach(function (c, i) {
+      var st = c.querySelector('.card-stage') || c;
+      k.push([topOf(st) + st.offsetHeight / 2 - H / 2, venture[i]]);
+    });
+    k.push([topOf(q('#services')) - H * 0.55, 'dust']);
     k.sort(function (a, b) { return a[0] - b[0]; });
     keys = k;
   }
@@ -253,7 +266,7 @@
     var i = 0; while (i < keys.length - 1 && y >= keys[i + 1][0]) i++;
     if (i === keys.length - 1) return { a: keys[i][1], b: keys[i][1], t: 0 };
     var p = (y - keys[i][0]) / (keys[i + 1][0] - keys[i][0]);
-    return { a: keys[i][1], b: keys[i + 1][1], t: smooth((p - 0.45) / 0.55) };
+    return { a: keys[i][1], b: keys[i + 1][1], t: smooth((p - 0.3) / 0.4) };
   }
 
   /* ---------- dust layer ---------- */
@@ -268,10 +281,11 @@
     canvas.width = W * DPR; canvas.height = H * DPR;
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
-  addEventListener('pointermove', function (e) { mx = e.clientX; my = e.clientY; ttX = (e.clientX / W - 0.5); ttY = (e.clientY / H - 0.5); }, { passive: true });
+  addEventListener('pointermove', function (e) { if (e.pointerType !== 'mouse') return; mx = e.clientX; my = e.clientY; ttX = (e.clientX / W - 0.5); ttY = (e.clientY / H - 0.5); }, { passive: true });
   document.addEventListener('mouseleave', function () { mx = my = -9999; ttX = ttY = 0; });
 
-  var cur = null, INK = '#0b0b0b', PAPER = '#ecebe6', dark = [];
+  var cur = null, INK = '#0b0b0b', PAPER = '#ecebe6', dark = [], solid = [];
+  var VENTURE = ['ta', 't42', 'network', 'tp', 'vinyl'], SOLID = { ta: 1, t42: 1, tp: 1 };
   var PX = new Float32Array(N), PY = new Float32Array(N), PS = new Float32Array(N);
   function lerp(a, b, t) { return a + (b - a) * t; }
   function wrap(a) { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; }
@@ -285,8 +299,17 @@
     var goal = { x: lerp(ta.x, tb.x, t), y: lerp(ta.y, tb.y, t), r: lerp(ta.r, tb.r, t), a: lerp(ta.a, tb.a, t), flat: lerp(ta.flat, tb.flat, t), spin: lerp(ta.spin, tb.spin, t) };
     if (!cur) cur = goal;
     // card-locked shapes track their card tightly; free shapes ease so keyframe jumps never pop
-    var e = reduce ? 1 : 0.2;
+    var e = reduce || (ta.card != null && tb.card != null) ? 1 : (ta.card != null || tb.card != null) ? 0.35 : 0.2;
     cur = { x: lerp(cur.x, goal.x, e), y: lerp(cur.y, goal.y, e), r: lerp(cur.r, goal.r, e), a: lerp(cur.a, goal.a, e), flat: lerp(cur.flat, goal.flat, 0.08), spin: lerp(cur.spin, goal.spin, 0.08) };
+    var solidAll = 0;
+    for (var si = 0; si < cardEls.length; si++) {
+      var nm2 = VENTURE[si], w = (sc.a === nm2 ? 1 - t : 0) + (sc.b === nm2 && sc.b !== sc.a ? t : 0);
+      var want = SOLID[nm2] ? smooth((w - 0.88) / 0.12) : 0;
+      solid[si] = reduce ? want : (solid[si] || 0) + (want - (solid[si] || 0)) * 0.25;
+      if (solid[si] > solidAll) solidAll = solid[si];
+      var stg = cardEls[si].querySelector('.card-stage');
+      if (stg && Math.abs((stg._s || 0) - solid[si]) > 0.004) { stg._s = solid[si]; stg.style.setProperty('--solid', solid[si].toFixed(3)); }
+    }
     tiltX += (ttX - tiltX) * 0.05; tiltY += (ttY - tiltY) * 0.05;
 
     ctx.clearRect(0, 0, W, H);
@@ -343,7 +366,7 @@
       for (var pi = 0; pi < panels.length; pi++) { var pr = panels[pi]; if (px >= pr.left && px <= pr.right && py >= pr.top && py <= pr.bottom) { inPanel = 1; break; } }
       PX[i] = px; PY[i] = py; PS[i] = inPanel ? -s : s; // sign marks paper-coloured dots
     }
-    ctx.globalAlpha = cur.a;
+    ctx.globalAlpha = cur.a * (1 - solidAll * 0.9);
     ctx.fillStyle = INK;
     for (var q1 = 0; q1 < N; q1++) if (PS[q1] > 0) ctx.fillRect(PX[q1], PY[q1], PS[q1], PS[q1]);
     if (panels.length) {
