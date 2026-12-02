@@ -340,6 +340,10 @@
     // the card slightly: hand over to the solid mark only when the scroll has slowed (no visible hop)
     vel += (Math.abs(y - (lastY == null ? y : lastY)) - vel) * 0.18; lastY = y;
     var still = reduce ? 1 : 1 - smooth((vel - 1.5) / 9);
+    // phones: the canvas can't keep pace with a native fling, so the dots step aside while the page moves fast
+    // (the solid marks are page elements and stay glued to their cards, so they hold instead)
+    var flingHide = small && !reduce ? smooth((vel - 2) / 10) : 0;
+    if (small) still = 1;
     for (var si = 0; si < cardEls.length; si++) {
       var nm2 = VENTURE[si], w = hname ? (si === hov ? 1 : 0) : (sc.a === nm2 ? 1 - t : 0) + (sc.b === nm2 && sc.b !== sc.a ? t : 0);
       w *= 1 - smooth(err / 0.06); // only once the dots have actually arrived
@@ -424,7 +428,7 @@
       PX[i] = px - s / 2; PY[i] = py - s / 2; PS[i] = inPanel ? -s : s; // sign marks paper-coloured dots
     }
     err = en ? es / en : 0;
-    ctx.globalAlpha = cur.a * (1 - solidAll * solidAll); // dots hold while the solid fades up, then go (no fringe)
+    ctx.globalAlpha = cur.a * (1 - solidAll * solidAll) * (1 - flingHide); // dots hold while the solid fades up, then go (no fringe)
     ctx.fillStyle = INK;
     for (var q1 = 0; q1 < N; q1++) if (PS[q1] > 0) ctx.fillRect(PX[q1], PY[q1], PS[q1], PS[q1]);
     if (panels.length) {
