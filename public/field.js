@@ -375,8 +375,8 @@
       if (dark[c] < 0.01) continue;
       var rc = el.getBoundingClientRect();
       if (rc.bottom < 0 || rc.top > H || rc.right < 0 || rc.left > W) continue;
-      ctx.globalAlpha = dark[c];
-      ctx.fillRect(rc.left, rc.top, rc.width, rc.height);
+      // desktop paints the panel here; phones paint it in CSS under the canvas (stays glued to the card)
+      if (!small) { ctx.globalAlpha = dark[c]; ctx.fillRect(rc.left, rc.top, rc.width, rc.height); }
       if (dark[c] > 0.5) panels.push(rc);
     }
 

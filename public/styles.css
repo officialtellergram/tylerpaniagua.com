@@ -298,6 +298,12 @@ html.has-field .card:hover, html.has-field .card.is-active { background: transpa
   .work-track { flex-direction: column; width: 100%; }
   .card { width: 100%; height: auto; min-height: 0; border-right: 0; border-bottom: 1px solid var(--rule); }
   .card-stage { flex: none; height: clamp(150px, 48vw, 260px); min-height: 0; }
+  /* phones: the dark state belongs to the card itself (scrolls natively with its text), painted in a layer
+     under the particle canvas so the dots still show on top. Needs no stacking context on the way up. */
+  .work-track { will-change: auto; }
+  .card { position: relative; }
+  html.has-field .card::before { content: ""; position: absolute; inset: 0; z-index: -2; background: var(--ink); opacity: 0; transition: opacity .35s var(--ease); pointer-events: none; }
+  html.has-field .card.is-active::before { opacity: 1; }
   .sec-row { grid-template-columns: 1fr; }
   .svc a { grid-template-columns: 56px 1fr 28px; }
   .svc-d { display: none; }
