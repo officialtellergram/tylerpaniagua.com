@@ -100,7 +100,7 @@
 
   /* ---------- logo shapes: sampled from real marks, filled in once loaded ---------- */
   // Until a mark loads its slot holds the globe, so a morph never targets an empty set.
-  ['ta', 'potion', 'spy', 'tp', 'orbit', 'reel'].forEach(function (k) { SHAPES[k] = new Float32Array(SHAPES.globe); });
+  ['ta', 'potion', 'spy', 'agentic', 'tp', 'orbit', 'reel'].forEach(function (k) { SHAPES[k] = new Float32Array(SHAPES.globe); });
   SHAPES.tphero = SHAPES.tp; // same particles, hero-sized layout
   var tpStar = null, ASP = { t42: 1 };
 
@@ -167,6 +167,7 @@
     img.src = src;
   }
   loadMark('ta', '/marks/ta.png', function (r, g, b, a) { return a > 140; });
+  loadMark('agentic', '/marks/agentic-all.svg', function (r, g, b, a) { return a > 140; });
   loadMark('spy', '/marks/spy.svg', function (r, g, b, a) { return a > 140; });
   loadMark('potion', '/marks/potion.png', function (r, g, b, a) { return a > 140; });
   // TP*: set in the site's own display face once the font is ready
@@ -217,7 +218,8 @@
     t42:     { card: 1, a: 0.85, flat: 1 },
     potion:  { card: 2, a: 0.85, flat: 1 },
     spy:     { card: 3, a: 0.85, flat: 1 },
-    network: { card: 4, a: 0.7 },   // parked until the agentic engineering mark exists
+    agentic: { card: 4, a: 0.85, flat: 1 },
+    network: { cx: 0.72, cy: 0.44, s: 0.19, a: 0.7 },
     tp:      { card: 5, a: 0.85, flat: 1 },
     vinyl:   { cx: 0.72, cy: 0.44, s: 0.19, a: 0.7 },
     eq:      { cx: 0.80, cy: 0.62, s: 0.12, a: 0.5 },
@@ -225,7 +227,7 @@
     dust:    { cx: 0.50, cy: 0.50, s: 0.34, a: 0.3 }
   };
   var cardEls = [];
-  var VENTURE = ['ta', 't42', 'potion', 'spy', 'network', 'tp'], SOLID = { ta: 1, t42: 1, potion: 1, spy: 1, tp: 1 };
+  var VENTURE = ['ta', 't42', 'potion', 'spy', 'agentic', 'tp'], SOLID = { ta: 1, t42: 1, potion: 1, spy: 1, agentic: 1, tp: 1 };
   function target(name) {
     var l = LAYOUT[name], card = l.card != null && cardEls[l.card];
     if (card) {
@@ -267,6 +269,8 @@
       var st = c.querySelector('.card-stage') || c;
       k.push([topOf(st) + st.offsetHeight / 2 - H / 2, venture[i]]);
     });
+    // the hero globe dissolves into floating dust first; the dust then gathers into the first mark
+    if (k.length > 1 && k[1][0] > H * 0.4) k.push([k[1][0] * 0.5, 'dust']);
     k.push([topOf(q('#services')) - H * 0.55, 'dust']);
     k.sort(function (a, b) { return a[0] - b[0]; });
     keys = k;
