@@ -326,3 +326,5 @@ html.has-field .card:hover, html.has-field .card.is-active { background: transpa
   .grain, .dot, .tag-live::before, .hero-scroll em, .bar-ast svg, .tp-ast svg { animation: none; }
   * { transition-duration: .01ms !important; }
 }
+
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }

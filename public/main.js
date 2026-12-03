@@ -75,8 +75,8 @@
       return;
     }
     status.textContent = 'Sending...';
-    // POST to /api/contact when the Worker route exists; otherwise fall back to the visitor's mail app.
-    fetch('/api/contact', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ service: service, name: name, email: email, message: msg }) })
+    // POST to the Worker (src/index.js); if it fails, fall back to the visitor's mail app.
+    fetch('/api/contact', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ service: service, name: name, email: email, message: msg, company: d.get('company') || '' }) })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function () { status.textContent = 'Got it. I will reply within two days.'; form.reset(); })
       .catch(function () {
