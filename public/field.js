@@ -253,7 +253,7 @@
         return { x: 0.5 * W, y: (t0 + t1) / 2, r: Math.max(60, Math.min(W * 0.38, (t1 - t0) * 0.44)), a: l.a * 0.8, flat: l.flat || 0, spin: l.spin || 0, card: 'hero' };
       }
     }
-    if (small) return { x: 0.5 * W, y: (HEROES.indexOf(name) >= 0 ? 0.34 : 0.3) * H, r: m * l.s * (name === 'dust' ? 1.1 : 1.5), a: l.a * 0.8, flat: l.flat || 0, spin: l.spin || 0 };
+    if (small) return { x: 0.5 * W, y: (HEROES.indexOf(name) >= 0 ? 0.34 : name === 'dust' ? 0.5 : 0.3) * H, r: m * l.s * (name === 'dust' ? 1.3 : 1.5), a: l.a * 0.8, flat: l.flat || 0, spin: name === 'dust' ? 0.3 : l.spin || 0 }; // phone dust swirls
     return { x: l.cx * W, y: l.cy * H, r: m * l.s, a: l.a, flat: l.flat || 0, spin: l.spin || 0 };
   }
 
@@ -314,23 +314,25 @@
   var PH = { c: -1, p: 0, hold: 0, last: 0 }, CUR = null, settle = 0, vel = 0, lastY = null, hoverMix = 0, canHover = matchMedia('(hover: hover) and (pointer: fine)').matches, err = 0;
   function lerp(a, b, t) { return a + (b - a) * t; }
   function wrap(a) { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; }
+  function logoSpin(i, v) {
+    var st = i >= 0 && cardEls[i] && cardEls[i].querySelector('.card-stage'); if (!st) return;
+    st.classList.toggle('logo-in', v === 'in'); st.classList.toggle('logo-out', v === 'out');
+  }
   function draw(time) {
     var y = scrollY, sc = scene(y), A = SHAPES[sc.a], B = SHAPES[sc.b], t = sc.t;
-    // phones: on a settled card the floating dust gathers into its mark, then hands over to the solid logo;
-    // swiping off breaks it back into dust. Driven by time, not scroll position, so momentum never smears it.
+    // phones: the globe breaks into dust that keeps swirling behind the ventures (the scroll keys do that);
+    // the logos have no particles: each solid logo spins in when its card lands and spins out on the swipe away.
     var phone = small && !reduce && snaps.length && y > snaps[0] - H * 0.75 && y < snaps[snaps.length - 1] + H * 0.75;
     var dt = Math.min(64, time - (PH.last || time)); PH.last = time;
     var vNow = Math.abs(y - (lastY == null ? y : lastY));
     if (phone) {
       var near = 0; for (var ni = 1; ni < snaps.length; ni++) if (Math.abs(y - snaps[ni]) < Math.abs(y - snaps[near])) near = ni;
-      var onSnap = Math.abs(y - snaps[near]) < 40 && vNow < 4; // start as the snap eases in, not after it stops
-      PH.hold = onSnap ? PH.hold + dt : 0;
-      var settled = PH.hold > 16;
-      if (settled && PH.c === near) PH.p = Math.min(1, PH.p + dt / 260);     // resolve
-      else PH.p = Math.max(0, PH.p - dt / 110);                                 // dissolve
-      if (PH.p === 0) PH.c = settled ? near : -1;
-      if (PH.c >= 0) { A = SHAPES.dust; B = SHAPES[VENTURE[PH.c]]; sc = { a: 'dust', b: VENTURE[PH.c], t: 0 }; t = PH.p * PH.p * (3 - 2 * PH.p); sc.t = t; }
-    } else { PH.c = -1; PH.p = 0; }
+      var act = PH.c;
+      if (Math.abs(y - snaps[near]) < 40 && vNow < 4) act = near;               // landing (as the snap eases in)
+      else if (PH.c >= 0 && Math.abs(y - snaps[PH.c]) >= 40) act = -1;          // swiped away
+      if (act !== PH.c) { logoSpin(PH.c, 'out'); logoSpin(act, 'in'); PH.c = act; }
+      for (var li = 0; li < cardEls.length; li++) target(VENTURE[li]);          // keeps each logo sized to its stage
+    } else if (PH.c >= 0) { logoSpin(PH.c, 'out'); PH.c = -1; }
     var hov = -1;
     if (canHover && !small) for (var hc = 0; hc < cardEls.length; hc++) if (cardEls[hc].matches(':hover')) { hov = hc; break; }
     var hname = hov >= 0 ? VENTURE[hov] : null;
@@ -347,10 +349,10 @@
     var ta = target(sc.a), tb = sc.b === sc.a ? ta : target(sc.b);
     var goal = { x: lerp(ta.x, tb.x, t), y: lerp(ta.y, tb.y, t), r: lerp(ta.r, tb.r, t), a: lerp(ta.a, tb.a, t), flat: lerp(ta.flat, tb.flat, t), spin: lerp(ta.spin, tb.spin, t) };
     if (hname) goal = target(hname);
-    if (phone && PH.c >= 0) { var td = target('dust'); ta = td; tb = target(VENTURE[PH.c]); goal = { x: lerp(td.x, tb.x, t), y: lerp(td.y, tb.y, t), r: lerp(td.r, tb.r, t), a: lerp(td.a, tb.a, t), flat: lerp(td.flat, tb.flat, t), spin: 0 }; }
+    if (false) { var td = target('dust'); ta = td; tb = target(VENTURE[PH.c]); goal = { x: lerp(td.x, tb.x, t), y: lerp(td.y, tb.y, t), r: lerp(td.r, tb.r, t), a: lerp(td.a, tb.a, t), flat: lerp(td.flat, tb.flat, t), spin: 0 }; }
     if (!cur) cur = goal;
     // card-locked shapes track their card tightly; free shapes ease so keyframe jumps never pop
-    var e = reduce || (phone && PH.c >= 0) || (ta.card != null && tb.card != null) ? 1 : (ta.card != null || tb.card != null) ? 0.35 : 0.2;
+    var e = reduce || (ta.card != null && tb.card != null) ? 1 : (ta.card != null || tb.card != null) ? 0.35 : 0.2;
     if (hoverMix > 0 && !reduce) e = 0.14;
     cur = { x: lerp(cur.x, goal.x, e), y: lerp(cur.y, goal.y, e), r: lerp(cur.r, goal.r, e), a: lerp(cur.a, goal.a, e), flat: lerp(cur.flat, goal.flat, 0.08), spin: lerp(cur.spin, goal.spin, 0.08) };
     var solidAll = 0, settleWant = 0, wantAll = 0;
@@ -364,10 +366,7 @@
     if (small) still = 1;
     for (var si = 0; si < cardEls.length; si++) {
       if (phone || (small && !reduce)) {
-        var pw = phone && si === PH.c && PH.p >= 1 && PH.hold > 16 ? 1 : 0;
-        solid[si] = (solid[si] || 0) + (pw - (solid[si] || 0)) * (pw ? 0.5 : 0.6);
-        if (solid[si] < 0.002) solid[si] = 0;
-        if (solid[si] > solidAll) solidAll = solid[si];
+        solid[si] = 1; // the spin-in/out animation on the stage does the showing and hiding
         var sg = cardEls[si].querySelector('.card-stage');
         if (sg && Math.abs((sg._s || 0) - solid[si]) > 0.004) { sg._s = solid[si]; sg.style.setProperty('--solid', solid[si].toFixed(3)); }
         continue;
@@ -384,7 +383,6 @@
       var stg = cardEls[si].querySelector('.card-stage');
       if (stg && Math.abs((stg._s || 0) - solid[si]) > 0.004) { stg._s = solid[si]; stg.style.setProperty('--solid', solid[si].toFixed(3)); }
     }
-    if (phone && PH.c >= 0) settleWant = smooth((PH.p - 0.4) / 0.4); // dots go still before the solid takes over
     settle = reduce ? settleWant : settle + (settleWant - settle) * (phone ? 0.5 : 0.12);
     var calm = 1 - settle;
     tiltX += (ttX - tiltX) * 0.05; tiltY += (ttY - tiltY) * 0.05;
@@ -458,7 +456,7 @@
       PX[i] = px - s / 2; PY[i] = py - s / 2; PS[i] = inPanel ? -s : s; // sign marks paper-coloured dots
     }
     err = en ? es / en : 0;
-    ctx.globalAlpha = cur.a * (1 - solidAll * solidAll) * (1 - flingHide) * (phone ? (PH.c >= 0 ? 0.35 + 0.65 * smooth(PH.p / 0.6) : 1) : small ? 1 - wantAll : 1); // dots hold while the solid fades up, then go (no fringe)
+    ctx.globalAlpha = cur.a * (1 - solidAll * solidAll) * (1 - flingHide) * (small ? 1 - wantAll : 1); // dots hold while the solid fades up, then go (no fringe)
     ctx.fillStyle = INK;
     for (var q1 = 0; q1 < N; q1++) if (PS[q1] > 0) ctx.fillRect(PX[q1], PY[q1], PS[q1], PS[q1]);
     if (panels.length) {

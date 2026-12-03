@@ -316,6 +316,11 @@ html.has-field .card:hover, html.has-field .card.is-active { background: transpa
   .card { position: relative; }
   html.has-field .card::before { content: ""; position: absolute; inset: 0; z-index: -2; background: var(--ink); opacity: 0; transition: opacity .35s var(--ease); pointer-events: none; }
   html.has-field .card.is-active::before { opacity: 1; }
+  /* phones: no particles on the logos. Each logo spins in when its card lands and spins out on the swipe away
+     (field.js toggles .logo-in / .logo-out on the stage). */
+  html.has-field .card-stage { opacity: 0; }
+  html.has-field .card-stage.logo-in { animation: logo-in .55s cubic-bezier(.16, .9, .3, 1) both; }
+  html.has-field .card-stage.logo-out { animation: logo-out .3s cubic-bezier(.6, 0, .9, .5) both; }
   .sec-row { grid-template-columns: 1fr; }
   .svc a { grid-template-columns: 56px 1fr 28px; }
   .svc-d { display: none; }
@@ -325,6 +330,9 @@ html.has-field .card:hover, html.has-field .card.is-active { background: transpa
   .repos a { grid-template-columns: 1fr auto; }
   .repo-l { display: none; }
 }
+
+@keyframes logo-in { from { opacity: 0; transform: perspective(900px) rotateY(-180deg) scale(.55); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes logo-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: perspective(900px) rotateY(180deg) scale(.55); } }
 
 @media (prefers-reduced-motion: reduce) {
   .grain, .dot, .tag-live::before, .hero-scroll em, .bar-ast svg, .tp-ast svg { animation: none; }
