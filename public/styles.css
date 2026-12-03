@@ -319,7 +319,7 @@ html.has-field .card:hover, html.has-field .card.is-active { background: transpa
   /* phones: no particles on the logos. Each logo spins in when its card lands and spins out on the swipe away
      (field.js toggles .logo-in / .logo-out on the stage). */
   html.has-field .card-stage { opacity: 0; }
-  html.has-field .card-stage.logo-in { animation: logo-in .55s cubic-bezier(.16, .9, .3, 1) both; }
+  html.has-field .card-stage.logo-in { animation: logo-in .42s cubic-bezier(.16, .9, .3, 1) both; }
   html.has-field .card-stage.logo-out { animation: logo-out .3s cubic-bezier(.6, 0, .9, .5) both; }
   .sec-row { grid-template-columns: 1fr; }
   .svc a { grid-template-columns: 56px 1fr 28px; }

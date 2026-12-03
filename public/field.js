@@ -327,9 +327,12 @@
     var vNow = Math.abs(y - (lastY == null ? y : lastY));
     if (phone) {
       var near = 0; for (var ni = 1; ni < snaps.length; ni++) if (Math.abs(y - snaps[ni]) < Math.abs(y - snaps[near])) near = ni;
-      var act = PH.c;
-      if (Math.abs(y - snaps[near]) < 40 && vNow < 4) act = near;               // landing (as the snap eases in)
-      else if (PH.c >= 0 && Math.abs(y - snaps[PH.c]) >= 40) act = -1;          // swiped away
+      var act = PH.c, dn = Math.abs(y - snaps[near]);
+      var coming = PH.pn === near && dn < PH.pd - 0.5;                            // card is sliding toward its snap
+      PH.pn = near; PH.pd = dn;
+      if (PH.c >= 0 && Math.abs(y - snaps[PH.c]) >= 40) act = -1;               // swiped away
+      // start the spin while the card is still arriving, so it's finished as the snap settles
+      if (act < 0 && (dn < 40 || (coming && dn < H * 0.45))) act = near;
       if (act !== PH.c) { logoSpin(PH.c, 'out'); logoSpin(act, 'in'); PH.c = act; }
       for (var li = 0; li < cardEls.length; li++) target(VENTURE[li]);          // keeps each logo sized to its stage
     } else if (PH.c >= 0) { logoSpin(PH.c, 'out'); PH.c = -1; }
