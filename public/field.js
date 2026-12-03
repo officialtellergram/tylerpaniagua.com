@@ -9,8 +9,8 @@
   var ctx = canvas.getContext('2d');
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var small = matchMedia('(max-width: 820px)').matches;
-  var N = small ? 2000 : 2600;          // shape particles
-  var ND = small ? 360 : 520;           // dust particles
+  var N = small ? 1200 : 2600;          // shape particles
+  var ND = small ? 220 : 520;           // dust particles
   var DOT = small ? 0.58 : 1;           // dot size multiplier (phones read big dots as squares)
   var TAU = Math.PI * 2;
   var rnd = Math.random;
@@ -253,7 +253,7 @@
         return { x: 0.5 * W, y: (t0 + t1) / 2, r: Math.max(60, Math.min(W * 0.38, (t1 - t0) * 0.44)), a: l.a * 0.8, flat: l.flat || 0, spin: l.spin || 0, card: 'hero' };
       }
     }
-    if (small) return { x: 0.5 * W, y: (HEROES.indexOf(name) >= 0 ? 0.34 : name === 'dust' ? 0.5 : 0.3) * H, r: m * l.s * (name === 'dust' ? 1.3 : 1.5), a: l.a * 0.8, flat: l.flat || 0, spin: name === 'dust' ? 0.3 : l.spin || 0 }; // phone dust swirls
+    if (small) return { x: 0.5 * W, y: (HEROES.indexOf(name) >= 0 ? 0.34 : name === 'dust' ? 0.5 : 0.3) * H, r: m * l.s * (name === 'dust' ? 1.3 : 1.5), a: l.a * 0.8, flat: name === 'dust' ? 0.85 : l.flat || 0, spin: name === 'dust' ? 0.06 : l.spin || 0 }; // phone dust drifts gently
     return { x: l.cx * W, y: l.cy * H, r: m * l.s, a: l.a, flat: l.flat || 0, spin: l.spin || 0 };
   }
 
@@ -280,7 +280,8 @@
       if (snaps.length) k.push([snaps[0], 'dust']);
     }
     // the hero globe dissolves into floating dust first; the dust then gathers into the first mark
-    if (k.length > 1 && k[1][0] > H * 0.4) k.push([k[1][0] * 0.5, 'dust']);
+    if (small && snaps.length) k.push([Math.min(snaps[0] * 0.5, H * 0.32), 'dust']);
+    else if (k.length > 1 && k[1][0] > H * 0.4) k.push([k[1][0] * 0.5, 'dust']);
     k.push([topOf(q('#services')) - H * 0.55, 'dust']);
     k.sort(function (a, b) { return a[0] - b[0]; });
     keys = k;
@@ -291,6 +292,8 @@
     var i = 0; while (i < keys.length - 1 && y >= keys[i + 1][0]) i++;
     if (i === keys.length - 1) return { a: keys[i][1], b: keys[i][1], t: 0 };
     var p = (y - keys[i][0]) / (keys[i + 1][0] - keys[i][0]);
+    // phones: hero → dust runs across the whole stretch, so the globe answers the first touch of scroll
+    if (small && i === 0 && keys[1][1] === 'dust') return { a: keys[0][1], b: 'dust', t: smooth(p) };
     return { a: keys[i][1], b: keys[i + 1][1], t: smooth((p - 0.3) / 0.4) };
   }
 
@@ -301,7 +304,7 @@
   /* ---------- render ---------- */
   var W = 0, H = 0, DPR = 1, mx = -9999, my = -9999, tiltX = 0, tiltY = 0, ttX = 0, ttY = 0;
   function size() {
-    DPR = Math.min(devicePixelRatio || 1, 2);
+    DPR = Math.min(devicePixelRatio || 1, small ? 1.5 : 2);
     W = innerWidth; H = innerHeight;
     canvas.width = W * DPR; canvas.height = H * DPR;
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
