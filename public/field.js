@@ -261,7 +261,7 @@
   var HEROES = ['globe', 'asterisk', 'tphero', 'orbit', 'reel'];
   var HERO = (location.search.match(/[?&]hero=(\w+)/) || [])[1];
   if (HEROES.indexOf(HERO) < 0) HERO = 'globe';
-  var keys = [[0, HERO]];
+  var keys = [[0, HERO]], snaps = [];
   function q(s) { return document.querySelector(s); }
   function topOf(el) { return el.getBoundingClientRect().top + scrollY; }
   function buildKeys() {
@@ -275,7 +275,9 @@
     } else {
       // phones page card by card (scroll-snap): each mark is fully formed where its card settles
       var barH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-h')) || 52;
-      cards.forEach(function (c, i) { k.push([topOf(c) - barH, venture[i]]); });
+      snaps = cards.map(function (c) { return topOf(c) - barH; });
+      // phones keep only dust under the scroll; each card's mark is assembled on a timer once it settles
+      if (snaps.length) k.push([snaps[0], 'dust']);
     }
     // the hero globe dissolves into floating dust first; the dust then gathers into the first mark
     if (k.length > 1 && k[1][0] > H * 0.4) k.push([k[1][0] * 0.5, 'dust']);
@@ -309,11 +311,26 @@
 
   var cur = null, INK = '#0b0b0b', PAPER = '#ecebe6', dark = [], solid = [];
   var PX = new Float32Array(N), PY = new Float32Array(N), PS = new Float32Array(N);
-  var CUR = null, settle = 0, vel = 0, lastY = null, hoverMix = 0, canHover = matchMedia('(hover: hover) and (pointer: fine)').matches, err = 0;
+  var PH = { c: -1, p: 0, hold: 0, last: 0 }, CUR = null, settle = 0, vel = 0, lastY = null, hoverMix = 0, canHover = matchMedia('(hover: hover) and (pointer: fine)').matches, err = 0;
   function lerp(a, b, t) { return a + (b - a) * t; }
   function wrap(a) { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; }
   function draw(time) {
     var y = scrollY, sc = scene(y), A = SHAPES[sc.a], B = SHAPES[sc.b], t = sc.t;
+    // phones: on a settled card the floating dust gathers into its mark, then hands over to the solid logo;
+    // swiping off breaks it back into dust. Driven by time, not scroll position, so momentum never smears it.
+    var phone = small && !reduce && snaps.length && y > snaps[0] - H * 0.75 && y < snaps[snaps.length - 1] + H * 0.75;
+    var dt = Math.min(64, time - (PH.last || time)); PH.last = time;
+    var vNow = Math.abs(y - (lastY == null ? y : lastY));
+    if (phone) {
+      var near = 0; for (var ni = 1; ni < snaps.length; ni++) if (Math.abs(y - snaps[ni]) < Math.abs(y - snaps[near])) near = ni;
+      var onSnap = Math.abs(y - snaps[near]) < 6 && vNow < 0.5;
+      PH.hold = onSnap ? PH.hold + dt : 0;
+      var settled = PH.hold > 90;
+      if (settled && PH.c === near) PH.p = Math.min(1, PH.p + dt / 1100);     // resolve
+      else PH.p = Math.max(0, PH.p - dt / 420);                                 // dissolve
+      if (PH.p === 0) PH.c = settled ? near : -1;
+      if (PH.c >= 0) { A = SHAPES.dust; B = SHAPES[VENTURE[PH.c]]; sc = { a: 'dust', b: VENTURE[PH.c], t: 0 }; t = PH.p * PH.p * (3 - 2 * PH.p); sc.t = t; }
+    } else { PH.c = -1; PH.p = 0; }
     var hov = -1;
     if (canHover && !small) for (var hc = 0; hc < cardEls.length; hc++) if (cardEls[hc].matches(':hover')) { hov = hc; break; }
     var hname = hov >= 0 ? VENTURE[hov] : null;
@@ -330,9 +347,10 @@
     var ta = target(sc.a), tb = sc.b === sc.a ? ta : target(sc.b);
     var goal = { x: lerp(ta.x, tb.x, t), y: lerp(ta.y, tb.y, t), r: lerp(ta.r, tb.r, t), a: lerp(ta.a, tb.a, t), flat: lerp(ta.flat, tb.flat, t), spin: lerp(ta.spin, tb.spin, t) };
     if (hname) goal = target(hname);
+    if (phone && PH.c >= 0) { var td = target('dust'); ta = td; tb = target(VENTURE[PH.c]); goal = { x: lerp(td.x, tb.x, t), y: lerp(td.y, tb.y, t), r: lerp(td.r, tb.r, t), a: lerp(td.a, tb.a, t), flat: lerp(td.flat, tb.flat, t), spin: 0 }; }
     if (!cur) cur = goal;
     // card-locked shapes track their card tightly; free shapes ease so keyframe jumps never pop
-    var e = reduce || (ta.card != null && tb.card != null) ? 1 : (ta.card != null || tb.card != null) ? 0.35 : 0.2;
+    var e = reduce || (phone && PH.c >= 0) || (ta.card != null && tb.card != null) ? 1 : (ta.card != null || tb.card != null) ? 0.35 : 0.2;
     if (hoverMix > 0 && !reduce) e = 0.14;
     cur = { x: lerp(cur.x, goal.x, e), y: lerp(cur.y, goal.y, e), r: lerp(cur.r, goal.r, e), a: lerp(cur.a, goal.a, e), flat: lerp(cur.flat, goal.flat, 0.08), spin: lerp(cur.spin, goal.spin, 0.08) };
     var solidAll = 0, settleWant = 0, wantAll = 0;
@@ -342,9 +360,18 @@
     var still = reduce ? 1 : 1 - smooth((vel - 1.5) / 9);
     // phones: the canvas can't keep pace with a native fling, so the dots step aside while the page moves fast
     // (the solid marks are page elements and stay glued to their cards, so they hold instead)
-    var flingHide = small && !reduce ? smooth((vel - 2) / 10) : 0;
+    var flingHide = small && !reduce && !phone ? smooth((vel - 2) / 10) : 0;
     if (small) still = 1;
     for (var si = 0; si < cardEls.length; si++) {
+      if (phone || (small && !reduce)) {
+        var pw = phone && si === PH.c && PH.p >= 1 && PH.hold > 90 ? 1 : 0;
+        solid[si] = (solid[si] || 0) + (pw - (solid[si] || 0)) * (pw ? 0.12 : 0.4);
+        if (solid[si] < 0.002) solid[si] = 0;
+        if (solid[si] > solidAll) solidAll = solid[si];
+        var sg = cardEls[si].querySelector('.card-stage');
+        if (sg && Math.abs((sg._s || 0) - solid[si]) > 0.004) { sg._s = solid[si]; sg.style.setProperty('--solid', solid[si].toFixed(3)); }
+        continue;
+      }
       var nm2 = VENTURE[si], w = hname ? (si === hov ? 1 : 0) : (sc.a === nm2 ? 1 - t : 0) + (sc.b === nm2 && sc.b !== sc.a ? t : 0);
       w *= 1 - smooth(err / 0.06); // only once the dots have actually arrived
       // dots settle flat first, then the solid mark fades up over them
@@ -357,6 +384,7 @@
       var stg = cardEls[si].querySelector('.card-stage');
       if (stg && Math.abs((stg._s || 0) - solid[si]) > 0.004) { stg._s = solid[si]; stg.style.setProperty('--solid', solid[si].toFixed(3)); }
     }
+    if (phone && PH.c >= 0) settleWant = smooth((PH.p - 0.45) / 0.45); // dots go still before the solid takes over
     settle = reduce ? settleWant : settle + (settleWant - settle) * 0.12;
     var calm = 1 - settle;
     tiltX += (ttX - tiltX) * 0.05; tiltY += (ttY - tiltY) * 0.05;
@@ -430,7 +458,7 @@
       PX[i] = px - s / 2; PY[i] = py - s / 2; PS[i] = inPanel ? -s : s; // sign marks paper-coloured dots
     }
     err = en ? es / en : 0;
-    ctx.globalAlpha = cur.a * (1 - solidAll * solidAll) * (1 - flingHide) * (small ? 1 - wantAll : 1); // dots hold while the solid fades up, then go (no fringe)
+    ctx.globalAlpha = cur.a * (1 - solidAll * solidAll) * (1 - flingHide) * (phone ? (PH.c >= 0 ? 0.35 + 0.65 * smooth(PH.p / 0.6) : 1) : small ? 1 - wantAll : 1); // dots hold while the solid fades up, then go (no fringe)
     ctx.fillStyle = INK;
     for (var q1 = 0; q1 < N; q1++) if (PS[q1] > 0) ctx.fillRect(PX[q1], PY[q1], PS[q1], PS[q1]);
     if (panels.length) {
