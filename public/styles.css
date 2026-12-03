@@ -238,6 +238,8 @@ html.has-field .card:hover, html.has-field .card.is-active { background: transpa
 .lab-feature .lab-k { color: var(--accent); }
 .lab-tags { display: flex; gap: 6px; flex-wrap: wrap; }
 .lab-tags span { border: 1px solid currentColor; padding: 3px 8px; }
+.lab-watch { align-self: flex-start; margin-top: 14px; background: var(--accent); border-color: var(--accent); color: var(--ink); }
+.lab-watch:hover { background: var(--paper); border-color: var(--paper); }
 .lab-repos { grid-column: span 2; border-right: 0; }
 .lab-links { grid-column: span 2; border-right: 0; }
 .gh-src { color: var(--accent); }
