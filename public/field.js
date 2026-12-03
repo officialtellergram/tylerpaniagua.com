@@ -323,11 +323,11 @@
     var vNow = Math.abs(y - (lastY == null ? y : lastY));
     if (phone) {
       var near = 0; for (var ni = 1; ni < snaps.length; ni++) if (Math.abs(y - snaps[ni]) < Math.abs(y - snaps[near])) near = ni;
-      var onSnap = Math.abs(y - snaps[near]) < 6 && vNow < 0.5;
+      var onSnap = Math.abs(y - snaps[near]) < 40 && vNow < 4; // start as the snap eases in, not after it stops
       PH.hold = onSnap ? PH.hold + dt : 0;
-      var settled = PH.hold > 90;
-      if (settled && PH.c === near) PH.p = Math.min(1, PH.p + dt / 1100);     // resolve
-      else PH.p = Math.max(0, PH.p - dt / 420);                                 // dissolve
+      var settled = PH.hold > 30;
+      if (settled && PH.c === near) PH.p = Math.min(1, PH.p + dt / 520);     // resolve
+      else PH.p = Math.max(0, PH.p - dt / 200);                                 // dissolve
       if (PH.p === 0) PH.c = settled ? near : -1;
       if (PH.c >= 0) { A = SHAPES.dust; B = SHAPES[VENTURE[PH.c]]; sc = { a: 'dust', b: VENTURE[PH.c], t: 0 }; t = PH.p * PH.p * (3 - 2 * PH.p); sc.t = t; }
     } else { PH.c = -1; PH.p = 0; }
@@ -364,8 +364,8 @@
     if (small) still = 1;
     for (var si = 0; si < cardEls.length; si++) {
       if (phone || (small && !reduce)) {
-        var pw = phone && si === PH.c && PH.p >= 1 && PH.hold > 90 ? 1 : 0;
-        solid[si] = (solid[si] || 0) + (pw - (solid[si] || 0)) * (pw ? 0.12 : 0.4);
+        var pw = phone && si === PH.c && PH.p >= 1 && PH.hold > 30 ? 1 : 0;
+        solid[si] = (solid[si] || 0) + (pw - (solid[si] || 0)) * (pw ? 0.3 : 0.5);
         if (solid[si] < 0.002) solid[si] = 0;
         if (solid[si] > solidAll) solidAll = solid[si];
         var sg = cardEls[si].querySelector('.card-stage');
@@ -384,8 +384,8 @@
       var stg = cardEls[si].querySelector('.card-stage');
       if (stg && Math.abs((stg._s || 0) - solid[si]) > 0.004) { stg._s = solid[si]; stg.style.setProperty('--solid', solid[si].toFixed(3)); }
     }
-    if (phone && PH.c >= 0) settleWant = smooth((PH.p - 0.45) / 0.45); // dots go still before the solid takes over
-    settle = reduce ? settleWant : settle + (settleWant - settle) * 0.12;
+    if (phone && PH.c >= 0) settleWant = smooth((PH.p - 0.4) / 0.4); // dots go still before the solid takes over
+    settle = reduce ? settleWant : settle + (settleWant - settle) * (phone ? 0.3 : 0.12);
     var calm = 1 - settle;
     tiltX += (ttX - tiltX) * 0.05; tiltY += (ttY - tiltY) * 0.05;
 
