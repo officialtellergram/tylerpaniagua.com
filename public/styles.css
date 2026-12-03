@@ -316,11 +316,11 @@ html.has-field .card:hover, html.has-field .card.is-active { background: transpa
   .card { position: relative; }
   html.has-field .card::before { content: ""; position: absolute; inset: 0; z-index: -2; background: var(--ink); opacity: 0; transition: opacity .35s var(--ease); pointer-events: none; }
   html.has-field .card.is-active::before { opacity: 1; }
-  /* phones: no particles on the logos. Each logo spins in when its card lands and spins out on the swipe away
+  /* phones: no particles on the logos. Each logo tilts in when its card lands and tilts out on the swipe away (2D only: a 3D flip flickers on iOS)
      (field.js toggles .logo-in / .logo-out on the stage). */
-  html.has-field .card-stage { opacity: 0; }
-  html.has-field .card-stage.logo-in { animation: logo-in .42s cubic-bezier(.16, .9, .3, 1) both; }
-  html.has-field .card-stage.logo-out { animation: logo-out .3s cubic-bezier(.6, 0, .9, .5) both; }
+  html.has-field .card-stage { opacity: 0; will-change: transform, opacity; backface-visibility: hidden; }
+  html.has-field .card-stage.logo-in { animation: logo-in .38s cubic-bezier(.2, .8, .3, 1) both; }
+  html.has-field .card-stage.logo-out { animation: logo-out .22s ease-in both; }
   .sec-row { grid-template-columns: 1fr; }
   .svc a { grid-template-columns: 56px 1fr 28px; }
   .svc-d { display: none; }
@@ -331,8 +331,8 @@ html.has-field .card:hover, html.has-field .card.is-active { background: transpa
   .repo-l { display: none; }
 }
 
-@keyframes logo-in { from { opacity: 0; transform: perspective(900px) rotateY(-180deg) scale(.55); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
-@keyframes logo-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: perspective(900px) rotateY(180deg) scale(.55); } }
+@keyframes logo-in { from { opacity: 0; transform: rotate(-12deg) scale(.88); } to { opacity: 1; transform: rotate(0) scale(1); } }
+@keyframes logo-out { from { opacity: 1; transform: rotate(0) scale(1); } to { opacity: 0; transform: rotate(10deg) scale(.92); } }
 
 @media (prefers-reduced-motion: reduce) {
   .grain, .dot, .tag-live::before, .hero-scroll em, .bar-ast svg, .tp-ast svg { animation: none; }
