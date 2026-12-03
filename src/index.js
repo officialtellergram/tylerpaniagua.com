@@ -54,6 +54,11 @@ async function contact(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // One canonical address: https://tylerpaniagua.com (www and plain http redirect there).
+    if (url.hostname === 'www.tylerpaniagua.com' || (url.protocol === 'http:' && url.hostname === 'tylerpaniagua.com')) {
+      url.hostname = 'tylerpaniagua.com'; url.protocol = 'https:';
+      return Response.redirect(url.toString(), 301);
+    }
     if (url.pathname === '/api/contact') return contact(request, env);
     return env.ASSETS.fetch(request);
   },

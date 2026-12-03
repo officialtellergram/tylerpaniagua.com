@@ -7,17 +7,16 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": true
   },
   // Contact form mail: sends only from form@. Recipient = CONTACT_TO secret (the hello@ forward target).
   "send_email": [
     { "name": "EMAIL", "allowed_sender_addresses": ["form@tylerpaniagua.com"] }
   ],
   "observability": { "enabled": true },
-  // Custom domain is switched off while v1 is in preview. To go live, uncomment this block:
-  // "routes": [
-  //   { "pattern": "tylerpaniagua.com", "custom_domain": true },
-  //   { "pattern": "www.tylerpaniagua.com", "custom_domain": true }
-  // ],
+  "routes": [
+    { "pattern": "tylerpaniagua.com", "custom_domain": true },
+    { "pattern": "www.tylerpaniagua.com", "custom_domain": true }
+  ],
   "workers_dev": true
 }
